@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gosrikandi_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di infra/.env}
+      POSTGRES_DB: ${DB_NAME:-srikandi_db}
+      TZ: ${TZ:-Asia/Makassar}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-srikandi_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - srikandi_net
+
+  wa_gateway:
+    build:
+      context: ../wa
+      dockerfile: Dockerfile
+    container_name: gosrikandi_wa
+    restart: unless-stopped
+    environment:
+      WA_SECRET: ${WA_SECRET:?WA_SECRET wajib diisi minimal 16 karakter}
+      WA_DEVICE_NAME: ${WA_DEVICE_NAME:-go-srikandi}
+      WA_PER_HOUR: ${WA_PER_HOUR:-120}
+      WA_PER_TARGET_HOUR: ${WA_PER_TARGET_HOUR:-40}
+      GOMEMLIMIT: 64MiB
+      GOGC: "50"
+      TZ: ${TZ:-Asia/Makassar}
+    volumes:
+      - wa_data:/data
+    healthcheck:
+      test: ["CMD", "/wa-gateway", "health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 160M
+    networks:
+      - srikandi_net
+
+  go_srikandi:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: gosrikandi_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      wa_gateway:
+        condition: service_started
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      TZ: ${TZ:-Asia/Makassar}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      DB_NAME: ${DB_NAME:-srikandi_db}
+      DB_SSLMODE: disable
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY wajib diisi minimal 16 karakter}
+      WA_URL: http://wa_gateway:8080
+      WA_SECRET: ${WA_SECRET:?WA_SECRET wajib diisi}
+    networks:
+      - srikandi_net
+
+volumes:
+  pg_data:
+  wa_data:
+
+networks:
+  srikandi_net:
+    driver: bridge

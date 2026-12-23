@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIPESAT — Sistem Integrasi Pesan Surat Terpadu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            bone: {
+              50: '#FDFDFB',
+              100: '#FAF9F5',
+              200: '#F5F4EE',
+              300: '#EBE9E1',
+              400: '#DDD9CF',
+              500: '#C5C0B3',
+            },
+            maroon: {
+              50: '#FDF2F4',
+              100: '#FBE8EC',
+              200: '#F6D2DA',
+              600: '#991B1B',
+              700: '#800020',
+              800: '#6B001A',
+              900: '#520013',
+            },
+            makassar: {
+              red: '#E11D48',
+              dark: '#1E293B',
+              gold: '#D97706',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { background-color: #FAF9F5; color: #1E293B; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F5F4EE; }
+    ::-webkit-scrollbar-thumb { background: #DDD9CF; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #800020; }
+    .wa-canvas {
+      background-color: #EFEAE2;
+      background-image: radial-gradient(rgba(128, 0, 32, 0.05) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .drop-active {
+      border-color: #800020 !important;
+      background-color: #FDF2F4 !important;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Sticky Maroon Header -->
+  <header class="bg-maroon-700 text-bone-50 sticky top-0 z-30 border-b border-maroon-900 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold text-bone-50 tracking-tight truncate">SIPESAT</h1>
+          <span class="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded bg-white/15 text-bone-50 border border-white/25">
+            BRIDA Makassar
+          </span>
+        </div>
+        <p class="text-xs text-maroon-100 truncate">Sistem Integrasi Pesan Surat Terpadu</p>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-bone-50 text-slate-800 border border-bone-300 shadow-sm">
+          <span id="hdr-wa-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>WA: <b id="hdr-wa-txt">-</b></span>
+        </div>
+        <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-bone-50 text-slate-800 border border-bone-300 shadow-sm">
+          <span id="hdr-srk-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>SRIKANDI: <b id="hdr-srk-txt">-</b></span>
+        </div>
+        <button id="btn-refresh" onclick="loadState(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-bone-50 hover:bg-bone-200 border border-bone-300 text-slate-800 shadow-sm transition">
+          <svg class="w-3.5 h-3.5 text-maroon-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span>Muat Ulang</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Single-Page Workspace -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+    <!-- 1. KONEKSI (WhatsApp & SRIKANDI) -->
+    <div class="grid md:grid-cols-2 gap-6">
+      <!-- Card WhatsApp -->
+      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+        <div class="px-5 pt-5 pb-3 border-b border-bone-300 flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">WhatsApp Gateway</h2>
+            <p class="text-xs text-slate-500">Tautkan 1 nomor WhatsApp khusus pengirim notifikasi</p>
+          </div>
+          <span id="wa-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-bone-200 text-slate-700 border border-bone-300 shrink-0">-</span>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div id="wa-info" class="text-sm text-slate-700 bg-bone-100 border border-bone-300 rounded-lg px-3 py-2.5">
+            Memuat status WhatsApp...
+          </div>
+
+          <div id="qr-box" class="hidden flex flex-col items-center justify-center p-4 bg-white border border-bone-300 rounded-xl">
+            <img id="qr-img" class="w-52 h-52 rounded-lg" alt="QR WhatsApp" />
+            <p class="text-xs text-slate-500 mt-2 text-center">Buka WhatsApp di HP &rarr; <b>Perangkat Tertaut</b> &rarr; Pindai QR (refresh otomatis tiap 3 detik)</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="waConnect(this)" class="px-3.5 py-2 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs font-semibold rounded-lg transition">
+              Tautkan QR
+            </button>
+            <button onclick="waLogout(this)" class="px-3.5 py-2 bg-bone-100 hover:bg-maroon-50 text-maroon-700 border border-bone-300 text-xs font-semibold rounded-lg transition">
+              Putuskan Sesi
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-bone-300 space-y-2">
+            <label class="block text-xs font-medium text-slate-600">Atau tautkan dengan Kode Pairing (tanpa scan QR)</label>
+            <div class="flex gap-2">
+              <input id="pair-phone" type="text" placeholder="6281234567890" class="flex-1 px-3 py-2 text-xs font-mono bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+              <button onclick="waPair(this)" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition">
+                Minta Kode
+              </button>
+            </div>
+            <div id="pair-code" class="hidden text-sm font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card SRIKANDI -->
+      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+        <div class="px-5 pt-5 pb-3 border-b border-bone-300 flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Koneksi SRIKANDI</h2>
+            <p class="text-xs text-slate-500">Sambungkan sesi akun SRIKANDI melalui Bookmarklet</p>
+          </div>
+          <span id="srk-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-bone-200 text-slate-700 border border-bone-300 shrink-0">-</span>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <ol class="text-xs text-slate-600 space-y-1 bg-bone-100 border border-bone-300 rounded-lg p-3 list-decimal list-inside">
+            <li>Login ke <b>srikandi.arsip.go.id</b> (Captcha + MFA), lalu buka <b>Naskah Masuk</b>.</li>
+            <li>Klik Bookmarklet di bawah (atau tempel snippet di Console browser).</li>
+            <li>Salin <b>Kode Sambung</b> (<code class="font-mono text-maroon-700">SLTSK1...</code>) dan tempel di kotak berikut.</li>
+          </ol>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <a id="bm-link" href="#" class="px-3 py-1.5 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs font-semibold rounded-lg cursor-move transition">
+              Sambungkan SRIKANDI (Tarik ke Bookmark)
+            </a>
+            <button onclick="copySnippet()" class="px-3 py-1.5 bg-bone-100 hover:bg-bone-200 text-slate-700 border border-bone-300 text-xs font-semibold rounded-lg transition">
+              Salin Snippet Console
+            </button>
+          </div>
+
+          <textarea id="kode-sambung" rows="2" placeholder="Tempel kode SLTSK1...." class="w-full p-2.5 text-xs font-mono bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700"></textarea>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="connectSrikandi(this)" class="px-3.5 py-2 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs font-semibold rounded-lg transition">
+              Simpan &amp; Uji Koneksi
+            </button>
+            <button onclick="checkNow(this)" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition">
+              Cek Sekarang
+            </button>
+            <button onclick="disconnectSrikandi(this)" class="px-3.5 py-2 bg-bone-100 hover:bg-maroon-50 text-maroon-700 border border-bone-300 text-xs font-semibold rounded-lg transition">
+              Putuskan Koneksi
+            </button>
+          </div>
+
+          <p id="srk-meta" class="text-xs text-slate-500 min-h-[1rem]"></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- 2. PENGATURAN -->
+    <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+      <div class="px-5 sm:px-6 pt-5 pb-4 border-b border-bone-300 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Pengaturan Routing, Filter &amp; Jadwal</h2>
+          <p class="text-xs text-slate-500">Atur tujuan pengiriman WhatsApp, filter surat rahasia, dan jadwal polling otomatis</p>
+        </div>
+        <button onclick="saveSettings(this)" class="px-4 py-2 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs sm:text-sm font-semibold rounded-lg transition">
+          Simpan Pengaturan
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 grid md:grid-cols-2 gap-5 text-sm">
+        <div class="md:col-span-2 grid sm:grid-cols-2 gap-3">
+          <label class="flex items-center gap-2.5 bg-bone-100 border border-bone-300 rounded-lg px-3.5 py-3 cursor-pointer">
+            <input id="f-enabled" type="checkbox" class="w-4 h-4 accent-maroon-700" />
+            <div>
+              <div class="text-xs font-bold text-slate-900">Aktifkan Polling Otomatis</div>
+              <div class="text-[11px] text-slate-500">Periksa surat masuk SRIKANDI secara berkala</div>
+            </div>
+          </label>
+          <label class="flex items-center gap-2.5 bg-bone-100 border border-bone-300 rounded-lg px-3.5 py-3 cursor-pointer">
+            <input id="f-pdf" type="checkbox" onchange="renderLivePreview()" class="w-4 h-4 accent-maroon-700" />
+            <div>
+              <div class="text-xs font-bold text-slate-900">Lampirkan File PDF</div>
+              <div class="text-[11px] text-slate-500">Kirim 1 bubble chat (file PDF + caption lengkap)</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Searchable WA Group Picker -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">Grup WA Tujuan (Jalur Umum)</label>
+            <button onclick="loadGroups(true, this)" class="text-[11px] font-semibold text-maroon-700 hover:underline">Refresh Grup</button>
+          </div>
+
+          <!-- Kartu Grup Terpilih (tampil bila sudah dipilih, list lain disembunyikan) -->
+          <div id="group-selected-box" class="hidden flex items-center justify-between gap-2 bg-maroon-50 border border-maroon-200 rounded-lg px-3 py-2">
+            <div class="min-w-0">
+              <div id="group-selected-name" class="text-xs font-bold text-maroon-900 truncate"></div>
+              <div id="group-selected-jid" class="text-[11px] font-mono text-maroon-700 truncate"></div>
+            </div>
+            <button type="button" onclick="openGroupSearch()" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold bg-white hover:bg-bone-100 text-maroon-700 border border-maroon-200 rounded-md transition">
+              Ganti
+            </button>
+          </div>
+
+          <!-- Baris Pencarian Grup + Tombol Search di Samping -->
+          <div id="group-search-row" class="flex gap-2">
+            <input id="group-search" onkeydown="if(event.key==='Enter'){event.preventDefault();triggerGroupSearch();}" oninput="onGroupSearchInput()" type="text" placeholder="Cari nama grup WA..." class="flex-1 px-3 py-2 text-xs bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+            <button type="button" onclick="triggerGroupSearch()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs font-semibold rounded-lg transition shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/></svg>
+              <span>Cari</span>
+            </button>
+          </div>
+
+          <!-- Hasil Pencarian (tersembunyi otomatis setelah memilih grup) -->
+          <div id="group-picker-list" class="hidden max-h-44 overflow-y-auto bg-white border border-bone-300 rounded-lg divide-y divide-bone-200 text-xs shadow-sm"></div>
+
+          <input id="f-group" oninput="syncSelectedGroupBox()" type="text" placeholder="Atau isi JID Grup manual (120363...@g.us)" class="w-full px-3 py-2 text-xs font-mono bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+        </div>
+
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">Nomor WA Personal (Jalur Surat Rahasia)</label>
+            <input id="f-personal" type="text" placeholder="6281234567890" class="w-full px-3 py-2 text-xs font-mono bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">Nomor WA Admin (Alert Sesi Habis)</label>
+            <input id="f-admin" type="text" placeholder="6281234567890" class="w-full px-3 py-2 text-xs font-mono bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">Kop Pesan WhatsApp</label>
+            <input id="f-kop" oninput="renderLivePreview()" type="text" class="w-full px-3 py-2 text-xs bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-xs font-semibold text-slate-700">Keyword Sensitif / Rahasia (pisahkan dengan koma)</label>
+          <input id="f-keywords" type="text" class="w-full px-3 py-2 text-xs bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">Interval Polling (menit)</label>
+            <input id="f-interval" type="number" min="1" max="120" class="w-full px-3 py-2 text-xs bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+          </div>
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">Jam Tenang (Format 24 Jam)</label>
+            <div class="flex items-center gap-2 bg-white border border-bone-300 rounded-lg px-2.5 py-1.5">
+              <input id="f-quiet" type="checkbox" class="w-4 h-4 accent-maroon-700 shrink-0" />
+              <select id="f-qstart" class="flex-1 px-1.5 py-0.5 text-xs font-mono bg-bone-50 border border-bone-300 rounded focus:outline-none focus:border-maroon-700"></select>
+              <span class="text-xs text-slate-400">s.d.</span>
+              <select id="f-qend" class="flex-1 px-1.5 py-0.5 text-xs font-mono bg-bone-50 border border-bone-300 rounded focus:outline-none focus:border-maroon-700"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. PRATINJAU PESAN WHATSAPP (LIVE TEMPLATE PREVIEW) -->
+    <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+      <div class="px-5 py-3.5 border-b border-bone-300 flex flex-wrap items-center justify-between gap-2 bg-bone-100">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Pratinjau Pesan WhatsApp</h3>
+          <p class="text-[11px] text-slate-500">Simulasi tampilan pesan otomatis yang akan dikirim ke WhatsApp (berubah langsung mengikuti Kop Pesan &amp; Lampiran PDF)</p>
+        </div>
+        <div class="flex gap-1 text-[11px]">
+          <button type="button" onclick="setPreviewMode('umum')" class="prv-btn px-2.5 py-1 rounded bg-maroon-700 text-white font-semibold" data-mode="umum">Jalur Umum (Grup)</button>
+          <button type="button" onclick="setPreviewMode('rahasia')" class="prv-btn px-2.5 py-1 rounded bg-bone-200 text-slate-700" data-mode="rahasia">Jalur Rahasia (Personal)</button>
+        </div>
+      </div>
+      <div class="wa-canvas p-5 flex items-start justify-start">
+        <div class="max-w-md w-full bg-white rounded-xl rounded-tl-none shadow-sm border border-black/5 p-2.5 space-y-2">
+          <div id="wa-pdf-card" class="flex items-center gap-2.5 bg-bone-100 border border-bone-300 rounded-lg p-2.5">
+            <div class="w-9 h-9 rounded-md bg-maroon-700 text-white flex items-center justify-center text-[10px] font-bold shrink-0">PDF</div>
+            <div class="min-w-0">
+              <p id="wa-filename" class="text-xs font-semibold text-slate-800 truncate">Undangan_Rapat_Koordinasi_SPBE.pdf</p>
+              <p class="text-[11px] text-slate-500">Dokumen PDF</p>
+            </div>
+          </div>
+          <div id="wa-caption" class="text-[13px] leading-relaxed text-slate-800 whitespace-pre-wrap break-words px-1"></div>
+          <div class="text-[10px] text-slate-400 text-right px-1">08:30</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. RIWAYAT & LOG -->
+    <div class="grid lg:grid-cols-2 gap-6">
+      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+        <div class="px-5 pt-5 pb-3 border-b border-bone-300 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900">Riwayat Surat Terproses</h2>
+          <div class="flex gap-1 text-[11px]">
+            <button onclick="setLetterFilter('all')" class="flt-btn px-2 py-0.5 rounded bg-maroon-700 text-white font-semibold" data-flt="all">Semua</button>
+            <button onclick="setLetterFilter('group')" class="flt-btn px-2 py-0.5 rounded bg-bone-200 text-slate-700" data-flt="group">Grup</button>
+            <button onclick="setLetterFilter('personal')" class="flt-btn px-2 py-0.5 rounded bg-bone-200 text-slate-700" data-flt="personal">Rahasia</button>
+            <button onclick="setLetterFilter('baseline')" class="flt-btn px-2 py-0.5 rounded bg-bone-200 text-slate-700" data-flt="baseline">Baseline</button>
+          </div>
+        </div>
+        <div class="p-5 space-y-3">
+          <input id="letter-search" oninput="renderLetters()" type="text" placeholder="Cari nomor atau perihal surat..." class="w-full px-3 py-1.5 text-xs bg-white border border-bone-300 rounded-lg focus:outline-none focus:border-maroon-700" />
+          <div id="letters-list" class="space-y-2 max-h-80 overflow-y-auto text-xs pr-1"></div>
+        </div>
+      </section>
+
+      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+        <div class="px-5 pt-5 pb-3 border-b border-bone-300">
+          <h2 class="text-base font-bold text-slate-900">Log Aktivitas Sistem</h2>
+        </div>
+        <div class="p-5">
+          <div id="logs-list" class="space-y-1.5 max-h-[22.5rem] overflow-y-auto text-xs font-mono pr-1"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl shadow-lg text-xs font-semibold border transition"></div>
+
+<script>
+let snippetText = '';
+let allLetters = [];
+let allGroups = [];
+let letterFilter = 'all';
+let previewMode = 'umum';
+let groupListOpen = false;
+let qrTimer = null;
+let toastTimer = null;
+
+function initTimePickers() {
+  const opts = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      const val = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      opts.push(`<option value="${val}">${val}</option>`);
+    }
+  }
+  const html = opts.join('');
+  document.getElementById('f-qstart').innerHTML = html;
+  document.getElementById('f-qend').innerHTML = html;
+}
+
+function setSelectTime(id, val, fallback) {
+  const sel = document.getElementById(id);
+  const v = (val || fallback || '00:00').trim();
+  if (![...sel.options].some(o => o.value === v)) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  }
+  sel.value = v;
+}
+
+function setPreviewMode(mode) {
+  previewMode = mode;
+  document.querySelectorAll('.prv-btn').forEach(b => {
+    const active = b.dataset.mode === mode;
+    b.className = 'prv-btn px-2.5 py-1 rounded font-semibold ' + (active ? 'bg-maroon-700 text-white' : 'bg-bone-200 text-slate-700');
+  });
+  renderLivePreview();
+}
+
+function renderLivePreview() {
+  const kop = (document.getElementById('f-kop').value || '').trim() || 'SURAT MASUK SRIKANDI';
+  const withPDF = document.getElementById('f-pdf').checked;
+  document.getElementById('wa-pdf-card').classList.toggle('hidden', !withPDF);
+
+  if (previewMode === 'rahasia') {
+    document.getElementById('wa-filename').textContent = 'Surat_Izin_Cuti_Tahunan.pdf';
+    const msg = `🔒 *${kop} (RAHASIA)*\n\n📄 *Nomor:* 800.1.11.4/411/BKPSDMD/III/2026\n📌 *Perihal:* Surat Izin Cuti Tahunan`;
+    document.getElementById('wa-caption').innerHTML = formatWAPreview(msg);
+  } else {
+    document.getElementById('wa-filename').textContent = 'Undangan_Rapat_Koordinasi_SPBE.pdf';
+    const msg = `*${kop}*\n\n📄 *Nomor:* 005/412/DISKOMINFO/2026\n🏛️ *Pengirim:* Dinas Komunikasi dan Informatika\n📌 *Perihal:* Undangan Rapat Koordinasi SPBE\n\n*Detail Kegiatan:*\n• *Kegiatan:* Rapat Koordinasi Integrasi SRIKANDI\n• *Hari/Tanggal:* Selasa, 23 Desember 2026\n• *Waktu:* 09.00 WITA - Selesai\n• *Tempat:* Ruang Rapat BRIDA Kota Makassar`;
+    document.getElementById('wa-caption').innerHTML = formatWAPreview(msg);
+  }
+}
+
+function toast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-xs font-semibold border ' +
+    (ok ? 'bg-bone-50 text-slate-900 border-maroon-700' : 'bg-maroon-700 text-bone-50 border-maroon-900');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+}
+
+async function withBusy(btn, fn) {
+  if (!btn) return fn();
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.classList.add('opacity-60', 'cursor-wait');
+  try { return await fn(); } finally {
+    btn.disabled = false;
+    btn.classList.remove('opacity-60', 'cursor-wait');
+    if (btn.textContent !== old) btn.textContent = old;
+  }
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Permintaan gagal');
+  return j;
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+}
+
+function formatWAPreview(text) {
+  return esc(text).replace(/\*([^*]+)\*/g, '<b>$1</b>');
+}
+
+function syncSelectedGroupBox() {
+  const jid = (document.getElementById('f-group').value || '').trim();
+  const selBox = document.getElementById('group-selected-box');
+  const searchRow = document.getElementById('group-search-row');
+  const listEl = document.getElementById('group-picker-list');
+
+  if (jid && !groupListOpen) {
+    const found = allGroups.find(g => g.id === jid);
+    document.getElementById('group-selected-name').textContent = found ? found.name : 'Grup WhatsApp Terpilih';
+    document.getElementById('group-selected-jid').textContent = jid;
+    selBox.classList.remove('hidden');
+    searchRow.classList.add('hidden');
+    listEl.classList.add('hidden');
+  } else {
+    selBox.classList.add('hidden');
+    searchRow.classList.remove('hidden');
+  }
+}
+
+function openGroupSearch() {
+  groupListOpen = true;
+  syncSelectedGroupBox();
+  const inp = document.getElementById('group-search');
+  inp.value = '';
+  inp.focus();
+  renderGroupPicker(true);
+}
+
+function onGroupSearchInput() {
+  groupListOpen = true;
+  renderGroupPicker(true);
+}
+
+function triggerGroupSearch() {
+  groupListOpen = true;
+  if (!allGroups.length) {
+    loadGroups(false, null, false).then(() => renderGroupPicker(true));
+    return;
+  }
+  renderGroupPicker(true);
+}
+
+function selectGroup(jid, name) {
+  document.getElementById('f-group').value = jid;
+  groupListOpen = false;
+  document.getElementById('group-picker-list').classList.add('hidden');
+  syncSelectedGroupBox();
+  toast('Grup dipilih: ' + name);
+}
+
+function renderGroupPicker(show = false) {
+  const box = document.getElementById('group-picker-list');
+  if (!show || !groupListOpen) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  if (!allGroups.length) {
+    box.innerHTML = '<div class="px-3 py-2.5 text-slate-400">Daftar grup belum dimuat. Klik <b>Refresh Grup</b> di atas.</div>';
+    return;
+  }
+  const q = (document.getElementById('group-search').value || '').toLowerCase().trim();
+  const selected = (document.getElementById('f-group').value || '').trim();
+  const list = allGroups.filter(g => !q || g.name.toLowerCase().includes(q) || g.id.toLowerCase().includes(q));
+  if (!list.length) {
+    box.innerHTML = '<div class="px-3 py-2.5 text-slate-400">Grup tidak ditemukan.</div>';
+    return;
+  }
+  box.innerHTML = list.map(g => {
+    const active = g.id === selected;
+    const rowCls = active ? 'bg-maroon-50 text-maroon-900 font-semibold' : 'hover:bg-bone-100 text-slate-700';
+    return `<button type="button" onclick="selectGroup('${esc(g.id)}','${esc(g.name).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${rowCls}">
+      <span class="truncate">${esc(g.name)}</span>
+      <span class="shrink-0 text-[10px] ${active ? 'text-maroon-700' : 'text-slate-400'}">${g.members} anggota${g.canSend ? '' : ' · admin-only'}</span>
+    </button>`;
+  }).join('');
+}
+
+function setLetterFilter(f) {
+  letterFilter = f;
+  document.querySelectorAll('.flt-btn').forEach(b => {
+    const active = b.dataset.flt === f;
+    b.className = 'flt-btn px-2 py-0.5 rounded font-semibold ' + (active ? 'bg-maroon-700 text-white' : 'bg-bone-200 text-slate-700');
+  });
+  renderLetters();
+}
+
+function renderLetters() {
+  const q = (document.getElementById('letter-search').value || '').toLowerCase();
+  const filtered = allLetters.filter(l => {
+    if (letterFilter !== 'all' && l.route !== letterFilter) return false;
+    if (q && !(String(l.nomor_surat || '').toLowerCase().includes(q) || String(l.perihal || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('letters-list').innerHTML = filtered.map(l => {
+    const badgeCls = l.route === 'personal'
+      ? 'bg-maroon-50 text-maroon-700 border-maroon-200'
+      : (l.route === 'baseline' ? 'bg-bone-200 text-slate-600 border-bone-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200');
+    return `<div class="p-3 bg-white border border-bone-300 rounded-lg space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-mono font-semibold text-slate-900 truncate">${esc(l.nomor_surat || l.srikandi_id)}</span>
+        <span class="uppercase text-[10px] font-semibold px-2 py-0.5 rounded border ${badgeCls}">${esc(l.route)} · ${esc(l.status)}</span>
+      </div>
+      <div class="text-slate-600">${esc(l.perihal || '-')}</div>
+    </div>`;
+  }).join('') || '<p class="text-slate-400 text-center py-6">Tidak ada surat yang cocok.</p>';
+}
+
+async function loadState(manual = false) {
+  try {
+    const { data } = await api('/api/state');
+    const s = data.setting;
+    snippetText = data.snippet || '';
+    allLetters = data.letters || [];
+    document.getElementById('bm-link').href = data.bookmarklet || '#';
+
+    const srkState = s.srikandi_status || 'mati';
+    document.getElementById('srk-badge').textContent = srkState + (s.baseline_done ? ' · baseline ✓' : '');
+    document.getElementById('hdr-srk-txt').textContent = srkState;
+    document.getElementById('hdr-srk-dot').className = 'w-2 h-2 rounded-full ' + (srkState === 'aktif' ? 'bg-emerald-400' : (srkState === 'perlu_sambung' ? 'bg-amber-400' : 'bg-slate-300'));
+    document.getElementById('srk-meta').textContent =
+      (s.srikandi_last_check_at ? 'Cek terakhir: ' + new Date(s.srikandi_last_check_at).toLocaleString('id-ID') : 'Belum pernah dicek') +
+      (s.srikandi_last_err ? ' · Error: ' + s.srikandi_last_err : '');
+
+    document.getElementById('f-enabled').checked = !!s.enabled;
+    document.getElementById('f-pdf').checked = !!s.send_pdf_attachment;
+    document.getElementById('f-group').value = s.group_jid || '';
+    document.getElementById('f-personal').value = s.personal_phone || '';
+    document.getElementById('f-admin').value = s.admin_phone || '';
+    document.getElementById('f-keywords').value = s.sensitive_keywords || '';
+    document.getElementById('f-kop').value = s.kop_pesan || '';
+    document.getElementById('f-interval').value = s.poll_interval_min || 5;
+    document.getElementById('f-quiet').checked = !!s.quiet_hours_enabled;
+    setSelectTime('f-qstart', s.quiet_start, '21:00');
+    setSelectTime('f-qend', s.quiet_end, '06:00');
+    renderLivePreview();
+
+    const waBadge = document.getElementById('wa-badge');
+    const qrBox = document.getElementById('qr-box');
+    clearTimeout(qrTimer);
+
+    if (data.wa_error) {
+      waBadge.textContent = 'error';
+      document.getElementById('hdr-wa-txt').textContent = 'error';
+      document.getElementById('hdr-wa-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('wa-info').textContent = data.wa_error;
+      qrBox.classList.add('hidden');
+    } else if (data.wa && data.wa.session) {
+      const ses = data.wa.session;
+      waBadge.textContent = ses.state;
+      document.getElementById('hdr-wa-txt').textContent = ses.state;
+      document.getElementById('hdr-wa-dot').className = 'w-2 h-2 rounded-full ' + (ses.state === 'connected' ? 'bg-emerald-400' : (ses.state === 'qr' || ses.state === 'starting' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'));
+      document.getElementById('wa-info').textContent = ses.phone
+        ? `Tertaut ke +${ses.phone} (${ses.name || 'Perangkat Bot'})`
+        : (ses.lastError || 'Belum ditautkan. Klik Tautkan QR atau Minta Kode Pairing.');
+      if (ses.qr) {
+        document.getElementById('qr-img').src = ses.qr;
+        qrBox.classList.remove('hidden');
+      } else {
+        qrBox.classList.add('hidden');
+      }
+      if (ses.state === 'starting' || ses.state === 'qr' || ses.state === 'connecting') {
+        qrTimer = setTimeout(() => loadState(false), 3000);
+      }
+      if (ses.state === 'connected' && !allGroups.length) {
+        loadGroups(false, null, true);
+      }
+    }
+
+    syncSelectedGroupBox();
+    renderLetters();
+    document.getElementById('logs-list').innerHTML = (data.logs || []).map(x => {
+      const cls = x.level === 'error' ? 'text-maroon-700 bg-maroon-50 border-maroon-200'
+        : (x.level === 'warn' ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-slate-700 bg-white border-bone-300');
+      return `<div class="p-2 rounded-lg border ${cls}"><span class="text-slate-400">${new Date(x.waktu).toLocaleTimeString('id-ID')}</span> <b>[${esc(x.sumber)}]</b> ${esc(x.ringkasan)}</div>`;
+    }).join('') || '<p class="text-slate-400 text-center py-6">Belum ada log aktivitas.</p>';
+
+    if (manual) toast('Status berhasil diperbarui.');
+  } catch (e) { toast(e.message, false); }
+}
+
+function waConnect(btn) {
+  return withBusy(btn, async () => {
+    try { await api('/api/wa/connect', { method: 'POST' }); toast('Menyiapkan QR WhatsApp...'); setTimeout(() => loadState(false), 1200); }
+    catch (e) { toast(e.message, false); }
+  });
+}
+
+function waLogout(btn) {
+  return withBusy(btn, async () => {
+    try { await api('/api/wa/logout', { method: 'POST' }); allGroups = []; groupListOpen = false; syncSelectedGroupBox(); toast('Sesi WhatsApp diputuskan.'); loadState(false); }
+    catch (e) { toast(e.message, false); }
+  });
+}
+
+function waPair(btn) {
+  const phone = document.getElementById('pair-phone').value;
+  return withBusy(btn, async () => {
+    try {
+      const r = await api('/api/wa/pair', { method: 'POST', body: JSON.stringify({ phone }) });
+      const el = document.getElementById('pair-code');
+      el.textContent = 'Kode Pairing: ' + r.code;
+      el.classList.remove('hidden');
+      toast('Kode pairing siap dimasukkan di WhatsApp ponsel.');
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+function loadGroups(refresh, btn, silent = false) {
+  return withBusy(btn, async () => {
+    try {
+      const r = await api('/api/wa/groups' + (refresh ? '?refresh=1' : ''));
+      allGroups = r.data || [];
+      syncSelectedGroupBox();
+      if (refresh) {
+        groupListOpen = true;
+        syncSelectedGroupBox();
+        renderGroupPicker(true);
+      }
+      if (!silent) toast(`Berhasil memuat ${allGroups.length} grup WhatsApp.`);
+    } catch (e) { if (!silent) toast(e.message, false); }
+  });
+}
+
+function connectSrikandi(btn) {
+  const kode = document.getElementById('kode-sambung').value;
+  return withBusy(btn, async () => {
+    try {
+      const r = await api('/api/srikandi/connect', { method: 'POST', body: JSON.stringify({ kode }) });
+      toast(`SRIKANDI tersambung (${r.count} naskah terbaca).`);
+      document.getElementById('kode-sambung').value = '';
+      loadState(false);
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+function disconnectSrikandi(btn) {
+  if (!confirm('Putuskan koneksi SRIKANDI? Polling otomatis akan dimatikan sampai Anda menyambungkan ulang lewat Bookmarklet.')) return;
+  return withBusy(btn, async () => {
+    try {
+      await api('/api/srikandi/disconnect', { method: 'POST' });
+      toast('Koneksi SRIKANDI berhasil diputuskan.');
+      loadState(false);
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+function checkNow(btn) {
+  return withBusy(btn, async () => {
+    try { const r = await api('/api/srikandi/check', { method: 'POST' }); toast(r.message || 'Pemeriksaan selesai.'); loadState(false); }
+    catch (e) { toast(e.message, false); }
+  });
+}
+
+function saveSettings(btn) {
+  return withBusy(btn, async () => {
+    try {
+      await api('/api/settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          enabled: document.getElementById('f-enabled').checked,
+          send_pdf_attachment: document.getElementById('f-pdf').checked,
+          group_jid: document.getElementById('f-group').value,
+          personal_phone: document.getElementById('f-personal').value,
+          admin_phone: document.getElementById('f-admin').value,
+          sensitive_keywords: document.getElementById('f-keywords').value,
+          kop_pesan: document.getElementById('f-kop').value,
+          poll_interval_min: parseInt(document.getElementById('f-interval').value, 10) || 5,
+          quiet_hours_enabled: document.getElementById('f-quiet').checked,
+          quiet_start: document.getElementById('f-qstart').value,
+          quiet_end: document.getElementById('f-qend').value,
+        }),
+      });
+      groupListOpen = false;
+      syncSelectedGroupBox();
+      toast('Pengaturan berhasil disimpan.');
+      loadState(false);
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+function copySnippet() {
+  navigator.clipboard.writeText(snippetText).then(() => toast('Snippet Console tersalin ke clipboard.'));
+}
+
+initTimePickers();
+renderLivePreview();
+loadState(false);
+</script>
+</body>
+</html>
