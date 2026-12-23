@@ -50,7 +50,7 @@ func Open(cfg *config.Config) (*Store, error) {
 		return nil, fmt.Errorf("gagal terhubung ke PostgreSQL: %w", err)
 	}
 
-	if err := db.AutoMigrate(&AppSetting{}, &ProcessedLetter{}, &ActivityLog{}); err != nil {
+	if err := db.AutoMigrate(&AppSetting{}, &ProcessedLetter{}, &ActivityLog{}, &Employee{}); err != nil {
 		return nil, fmt.Errorf("gagal auto-migrate tabel: %w", err)
 	}
 
@@ -64,15 +64,17 @@ func Open(cfg *config.Config) (*Store, error) {
 // DefaultSetting mengembalikan nilai awal pengaturan.
 func DefaultSetting() AppSetting {
 	return AppSetting{
-		ID:                1,
-		SrikandiStatus:    StatusMati,
-		PollIntervalMin:   5,
-		QuietHoursEnabled: true,
-		QuietStart:        "21:00",
-		QuietEnd:          "06:00",
-		SensitiveKeywords: "cuti,rahasia,pribadi,mutasi,teguran,pensiun",
-		SendPDFAttachment: true,
-		KopPesan:          "SURAT MASUK SRIKANDI",
+		ID:                           1,
+		SrikandiStatus:               StatusMati,
+		PollIntervalMin:              5,
+		QuietHoursEnabled:            true,
+		QuietStart:                   "21:00",
+		QuietEnd:                     "06:00",
+		PrivateSendToPersonalEnabled: true,
+		PrivateSendToEmployeeEnabled: false,
+		SensitiveKeywords:            "cuti,rahasia,pribadi,mutasi,teguran,pensiun",
+		SendPDFAttachment:            true,
+		KopPesan:                     "SURAT MASUK SRIKANDI",
 	}
 }
 
@@ -160,4 +162,53 @@ func (s *Store) ListLogs(limit int) ([]ActivityLog, error) {
 	var out []ActivityLog
 	err := s.db.Order("id DESC").Limit(limit).Find(&out).Error
 	return out, err
+}
+
+// ListEmployees mengembalikan semua data karyawan terurut menurut nama.
+func (s *Store) ListEmployees() ([]Employee, error) {
+	var out []Employee
+	err := s.db.Order("LOWER(name) ASC, id ASC").Find(&out).Error
+	return out, err
+}
+
+// ListActiveEmployees mengembalikan hanya karyawan yang aktif.
+func (s *Store) ListActiveEmployees() ([]Employee, error) {
+	var out []Employee
+	err := s.db.Where("is_active = ?", true).Order("id ASC").Find(&out).Error
+	return out, err
+}
+
+// CreateEmployee menambahkan data karyawan baru.
+func (s *Store) CreateEmployee(emp *Employee) error {
+	return s.db.Create(emp).Error
+}
+
+// UpdateEmployee memperbarui data karyawan berdasarkan ID.
+func (s *Store) UpdateEmployee(id uint, emp *Employee) error {
+	res := s.db.Model(&Employee{}).Where("id = ?", id).Updates(map[string]any{
+		"name":       emp.Name,
+		"aliases":    emp.Aliases,
+		"wa_number":  emp.WANumber,
+		"is_active":  emp.IsActive,
+		"updated_at": time.Now(),
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return s.db.First(emp, id).Error
+}
+
+// DeleteEmployee menghapus data karyawan berdasarkan ID.
+func (s *Store) DeleteEmployee(id uint) error {
+	res := s.db.Delete(&Employee{}, id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

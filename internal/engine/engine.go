@@ -240,39 +240,77 @@ func (e *Engine) processOne(ctx context.Context, cfg *storage.AppSetting, cli *s
 	}
 
 	if sens.IsSensitive {
-		target := strings.TrimSpace(cfg.PersonalPhone)
-		if target == "" {
-			rec.Status = "failed"
-			rec.ErrorMsg = "nomor WA personal belum diisi"
-			_ = e.Store.RecordLetter(rec)
-			e.Store.AddLog("wa", "warn", "Surat sensitif dilewati: nomor WA personal kosong ("+n.Hal+")")
-			return false
-		}
 		parsed := parser.ParseSurat(n.Hal, n.Sifat, "", keywords)
 		text := FormatSensitiveMessage(cfg.KopPesan, n, parsed)
-		var attachments []wa.Media
-		sendText := text
-		if cfg.SendPDFAttachment {
+
+		var employees []storage.Employee
+		if cfg.PrivateSendToEmployeeEnabled {
+			employees, _ = e.Store.ListActiveEmployees()
+		}
+
+		// Unduh PDF jika diperlukan: untuk lampiran WA atau jika pencarian karyawan di perihal belum cocok.
+		var pdfBytes []byte
+		var pdfText string
+		needPDFForMatch := cfg.PrivateSendToEmployeeEnabled && len(MatchEmployees(n.Hal, employees)) == 0
+		if cfg.SendPDFAttachment || needPDFForMatch {
 			if data, bErr := cli.Berkas(ctx, n); bErr == nil && len(data) > 0 {
-				attachments = append(attachments, wa.Media{
-					Kind:     "document",
-					Data:     data,
-					Mime:     "application/pdf",
-					FileName: safeFilename(firstNonEmpty(n.Hal, parsed.Judul)),
-					Caption:  text,
-				})
-				sendText = ""
+				pdfBytes = data
+				if needPDFForMatch {
+					if txt, tErr := parser.ExtractTextFromPDF(ctx, data); tErr == nil {
+						pdfText = txt
+					} else {
+						e.Store.AddLog("srikandi", "warn", "Ekstrak teks PDF privat gagal untuk pencocokan karyawan: "+tErr.Error())
+					}
+				}
+			} else if bErr != nil && needPDFForMatch {
+				e.Store.AddLog("srikandi", "warn", "Unduh PDF privat gagal untuk pencocokan karyawan: "+bErr.Error())
 			}
 		}
-		if err := e.WA.Send(ctx, []string{target}, sendText, "srk-"+n.ID, attachments...); err != nil {
-			rec.Status = "failed"
-			rec.ErrorMsg = err.Error()
+
+		resolved := ResolvePrivateTargets(cfg, n.Hal, pdfText, employees)
+		if len(resolved.Targets) == 0 {
+			rec.Status = "skipped"
+			rec.ErrorMsg = resolved.SkipReason
 			_ = e.Store.RecordLetter(rec)
-			e.Store.AddLog("wa", "error", "Gagal kirim surat sensitif: "+err.Error())
+			e.Store.AddLog("wa", "warn", fmt.Sprintf("Surat privat dilewati (%s): %s", resolved.SkipReason, n.Hal))
 			return false
 		}
+
+		var attachments []wa.Media
+		sendText := text
+		if cfg.SendPDFAttachment && len(pdfBytes) > 0 {
+			attachments = append(attachments, wa.Media{
+				Kind:     "document",
+				Data:     pdfBytes,
+				Mime:     "application/pdf",
+				FileName: safeFilename(firstNonEmpty(n.Hal, parsed.Judul)),
+				Caption:  text,
+			})
+			sendText = ""
+		}
+
+		if err := e.WA.Send(ctx, resolved.Targets, sendText, "srk-"+n.ID, attachments...); err != nil {
+			rec.Status = "failed"
+			rec.Targets = strings.Join(resolved.Targets, ",")
+			rec.ErrorMsg = err.Error()
+			_ = e.Store.RecordLetter(rec)
+			e.Store.AddLog("wa", "error", "Gagal kirim surat privat ke ["+rec.Targets+"]: "+err.Error())
+			return false
+		}
+
 		rec.Status = "sent"
+		rec.Targets = strings.Join(resolved.Targets, ",")
 		_ = e.Store.RecordLetter(rec)
+
+		var empNames []string
+		for _, emp := range resolved.MatchedEmployees {
+			empNames = append(empNames, emp.Name)
+		}
+		logMsg := fmt.Sprintf("Surat privat terkirim ke %d tujuan (%s): %s", len(resolved.Targets), rec.Targets, n.Hal)
+		if len(empNames) > 0 {
+			logMsg += fmt.Sprintf(" [karyawan cocok via %s: %s]", resolved.MatchedIn, strings.Join(empNames, ", "))
+		}
+		e.Store.AddLog("wa", "info", logMsg)
 		return true
 	}
 

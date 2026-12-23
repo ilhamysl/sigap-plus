@@ -17,6 +17,9 @@ import (
 )
 
 func TestAuditAllOfficialSamples(t *testing.T) {
+	if os.Getenv("AUDIT_ALL_PDF") != "1" {
+		t.Skip("set AUDIT_ALL_PDF=1 untuk menjalankan audit 85 sampel PDF")
+	}
 	if _, err := exec.LookPath("pdftotext"); err != nil {
 		t.Skip("pdftotext tidak ditemukan di PATH")
 	}

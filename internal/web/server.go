@@ -4,12 +4,17 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strconv"
 	"strings"
+
+	"gorm.io/gorm"
 
 	"go-srikandi/internal/config"
 	"go-srikandi/internal/engine"
 	"go-srikandi/internal/srikandi"
+	"go-srikandi/internal/storage"
 )
 
 //go:embed templates/index.html
@@ -42,6 +47,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/wa/pair", s.basicAuth(s.handleWAPair))
 	mux.HandleFunc("POST /api/wa/logout", s.basicAuth(s.handleWALogout))
 	mux.HandleFunc("GET /api/wa/groups", s.basicAuth(s.handleWAGroups))
+	mux.HandleFunc("GET /api/employees", s.basicAuth(s.handleListEmployees))
+	mux.HandleFunc("POST /api/employees", s.basicAuth(s.handleCreateEmployee))
+	mux.HandleFunc("PUT /api/employees/{id}", s.basicAuth(s.handleUpdateEmployee))
+	mux.HandleFunc("DELETE /api/employees/{id}", s.basicAuth(s.handleDeleteEmployee))
 
 	return mux
 }
@@ -114,17 +123,19 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Enabled           bool   `json:"enabled"`
-		PollIntervalMin   int    `json:"poll_interval_min"`
-		QuietHoursEnabled bool   `json:"quiet_hours_enabled"`
-		QuietStart        string `json:"quiet_start"`
-		QuietEnd          string `json:"quiet_end"`
-		GroupJID          string `json:"group_jid"`
-		PersonalPhone     string `json:"personal_phone"`
-		AdminPhone        string `json:"admin_phone"`
-		SensitiveKeywords string `json:"sensitive_keywords"`
-		SendPDFAttachment bool   `json:"send_pdf_attachment"`
-		KopPesan          string `json:"kop_pesan"`
+		Enabled                      bool   `json:"enabled"`
+		PollIntervalMin              int    `json:"poll_interval_min"`
+		QuietHoursEnabled            bool   `json:"quiet_hours_enabled"`
+		QuietStart                   string `json:"quiet_start"`
+		QuietEnd                     string `json:"quiet_end"`
+		GroupJID                     string `json:"group_jid"`
+		PersonalPhone                string `json:"personal_phone"`
+		PrivateSendToPersonalEnabled bool   `json:"private_send_to_personal_enabled"`
+		PrivateSendToEmployeeEnabled bool   `json:"private_send_to_employee_enabled"`
+		AdminPhone                   string `json:"admin_phone"`
+		SensitiveKeywords            string `json:"sensitive_keywords"`
+		SendPDFAttachment            bool   `json:"send_pdf_attachment"`
+		KopPesan                     string `json:"kop_pesan"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, 400, map[string]any{"ok": false, "error": "JSON tidak valid"})
@@ -137,17 +148,19 @@ func (s *Server) handleSaveSettings(w http.ResponseWriter, r *http.Request) {
 		body.PollIntervalMin = 120
 	}
 	err := s.eng.Store.UpdateSetting(map[string]any{
-		"enabled":             body.Enabled,
-		"poll_interval_min":   body.PollIntervalMin,
-		"quiet_hours_enabled": body.QuietHoursEnabled,
-		"quiet_start":         strings.TrimSpace(body.QuietStart),
-		"quiet_end":           strings.TrimSpace(body.QuietEnd),
-		"group_jid":           strings.TrimSpace(body.GroupJID),
-		"personal_phone":      strings.TrimSpace(body.PersonalPhone),
-		"admin_phone":         strings.TrimSpace(body.AdminPhone),
-		"sensitive_keywords":  strings.TrimSpace(body.SensitiveKeywords),
-		"send_pdf_attachment": body.SendPDFAttachment,
-		"kop_pesan":           strings.TrimSpace(body.KopPesan),
+		"enabled":                          body.Enabled,
+		"poll_interval_min":                body.PollIntervalMin,
+		"quiet_hours_enabled":              body.QuietHoursEnabled,
+		"quiet_start":                      strings.TrimSpace(body.QuietStart),
+		"quiet_end":                        strings.TrimSpace(body.QuietEnd),
+		"group_jid":                        strings.TrimSpace(body.GroupJID),
+		"personal_phone":                   strings.TrimSpace(body.PersonalPhone),
+		"private_send_to_personal_enabled": body.PrivateSendToPersonalEnabled,
+		"private_send_to_employee_enabled": body.PrivateSendToEmployeeEnabled,
+		"admin_phone":                      strings.TrimSpace(body.AdminPhone),
+		"sensitive_keywords":               strings.TrimSpace(body.SensitiveKeywords),
+		"send_pdf_attachment":              body.SendPDFAttachment,
+		"kop_pesan":                        strings.TrimSpace(body.KopPesan),
 	})
 	if err != nil {
 		writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
@@ -231,4 +244,114 @@ func (s *Server) handleWAGroups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "data": groups})
+}
+
+type employeePayload struct {
+	Name     string `json:"name"`
+	Aliases  string `json:"aliases"`
+	WANumber string `json:"wa_number"`
+	IsActive *bool  `json:"is_active"`
+}
+
+func validateEmployeePayload(p employeePayload) (*storage.Employee, string) {
+	name := strings.TrimSpace(p.Name)
+	if name == "" {
+		return nil, "Nama karyawan wajib diisi"
+	}
+	waNorm, ok := engine.NormalizeWANumber(p.WANumber)
+	if !ok {
+		return nil, "Nomor WA karyawan tidak valid (contoh: 081234567890 atau 6281234567890)"
+	}
+	active := true
+	if p.IsActive != nil {
+		active = *p.IsActive
+	}
+	return &storage.Employee{
+		Name:     name,
+		Aliases:  strings.TrimSpace(p.Aliases),
+		WANumber: waNorm,
+		IsActive: active,
+	}, ""
+}
+
+func parsePathUint(r *http.Request, key string) (uint, bool) {
+	n, err := strconv.ParseUint(strings.TrimSpace(r.PathValue(key)), 10, 64)
+	if err != nil || n == 0 {
+		return 0, false
+	}
+	return uint(n), true
+}
+
+func (s *Server) handleListEmployees(w http.ResponseWriter, r *http.Request) {
+	list, err := s.eng.Store.ListEmployees()
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "data": list})
+}
+
+func (s *Server) handleCreateEmployee(w http.ResponseWriter, r *http.Request) {
+	var body employeePayload
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "JSON tidak valid"})
+		return
+	}
+	emp, errMsg := validateEmployeePayload(body)
+	if errMsg != "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": errMsg})
+		return
+	}
+	if err := s.eng.Store.CreateEmployee(emp); err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	s.eng.Store.AddLog("system", "info", "Karyawan ditambahkan: "+emp.Name+" ("+emp.WANumber+")")
+	writeJSON(w, 201, map[string]any{"ok": true, "data": emp})
+}
+
+func (s *Server) handleUpdateEmployee(w http.ResponseWriter, r *http.Request) {
+	id, ok := parsePathUint(r, "id")
+	if !ok {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "ID karyawan tidak valid"})
+		return
+	}
+	var body employeePayload
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "JSON tidak valid"})
+		return
+	}
+	emp, errMsg := validateEmployeePayload(body)
+	if errMsg != "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": errMsg})
+		return
+	}
+	if err := s.eng.Store.UpdateEmployee(id, emp); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeJSON(w, 404, map[string]any{"ok": false, "error": "Data karyawan tidak ditemukan"})
+			return
+		}
+		writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	s.eng.Store.AddLog("system", "info", "Data karyawan diperbarui: "+emp.Name+" ("+emp.WANumber+")")
+	writeJSON(w, 200, map[string]any{"ok": true, "data": emp})
+}
+
+func (s *Server) handleDeleteEmployee(w http.ResponseWriter, r *http.Request) {
+	id, ok := parsePathUint(r, "id")
+	if !ok {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "ID karyawan tidak valid"})
+		return
+	}
+	if err := s.eng.Store.DeleteEmployee(id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeJSON(w, 404, map[string]any{"ok": false, "error": "Data karyawan tidak ditemukan"})
+			return
+		}
+		writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	s.eng.Store.AddLog("system", "info", "Data karyawan dihapus (ID "+strconv.FormatUint(uint64(id), 10)+")")
+	writeJSON(w, 200, map[string]any{"ok": true})
 }
