@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@source '../js';
+@source not '../../storage';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+    --color-bone-50: #FDFDFB;
+    --color-bone-100: #FAF9F5;
+    --color-bone-200: #F5F4EE;
+    --color-bone-300: #EBE9E1;
+    --color-bone-400: #DDD9CF;
+    --color-bone-500: #C5C0B3;
+
+    --color-maroon-50: #FDF2F4;
+    --color-maroon-100: #FBE8EC;
+    --color-maroon-200: #F6D2DA;
+    --color-maroon-600: #991B1B;
+    --color-maroon-700: #800020;
+    --color-maroon-800: #6B001A;
+    --color-maroon-900: #520013;
+    --color-maroon-950: #3D000E;
+
+    --color-makassar-red: #E11D48;
+    --color-makassar-gold: #D97706;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #F5F4EE;
+}
+::-webkit-scrollbar-thumb {
+    background: #DDD9CF;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #800020;
+}

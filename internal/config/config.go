@@ -22,7 +22,8 @@ type Config struct {
 	DBName     string
 	DBSSLMode  string
 
-	EncryptionKey string
+	EncryptionKey     string
+	InternalAPISecret string
 
 	WAURL    string
 	WASecret string
@@ -53,7 +54,8 @@ func Load() (*Config, error) {
 		DBName:     env("DB_NAME", "srikandi_db"),
 		DBSSLMode:  env("DB_SSLMODE", "disable"),
 
-		EncryptionKey: env("ENCRYPTION_KEY", ""),
+		EncryptionKey:     env("ENCRYPTION_KEY", ""),
+		InternalAPISecret: env("INTERNAL_API_SECRET", ""),
 
 		WAURL:    strings.TrimRight(env("WA_URL", "http://wa_gateway:8080"), "/"),
 		WASecret: env("WA_SECRET", ""),
