@@ -1,5 +1,12 @@
 infra/.env
 .env
+sigap_plus/.env
+sigap_plus/.env.*
+!sigap_plus/.env.example
+sigap_plus/node_modules/
+sigap_plus/public/build/
+sigap_plus/bootstrap/ssr/
+sigap_plus/storage/
 *.exe
 data/
 wa/data/

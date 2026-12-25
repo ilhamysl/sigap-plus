@@ -57,6 +57,13 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) basicAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if sec := s.cfg.InternalAPISecret; len(sec) >= 16 {
+			hdr := r.Header.Get("X-Internal-Secret")
+			if subtle.ConstantTimeCompare([]byte(hdr), []byte(sec)) == 1 {
+				next(w, r)
+				return
+			}
+		}
 		u, p, ok := r.BasicAuth()
 		uOK := subtle.ConstantTimeCompare([]byte(u), []byte(s.cfg.AdminUsername)) == 1
 		pOK := subtle.ConstantTimeCompare([]byte(p), []byte(s.cfg.AdminPassword)) == 1

@@ -1,0 +1,46 @@
+# ==============================================================================
+# Contoh Konfigurasi Caddy di OS Ubuntu VPS (/etc/caddy/Caddyfile)
+# ==============================================================================
+# Caddy berjalan langsung di host Ubuntu (di luar Docker) dan otomatis
+# mengurus sertifikat SSL/TLS Let's Encrypt untuk kedua domain.
+#
+# Setelah mengedit /etc/caddy/Caddyfile, validasi dan reload dengan:
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+# ==============================================================================
+
+# 1. Portal Induk SIGAP+ (Domain Utama -> container sigap_plus port 8081)
+jagoanlupa.xyz {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:8081 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
+
+# Redirect www ke apex domain (opsional — aktifkan jika DNS www.jagoanlupa.xyz sudah dibuat)
+# www.jagoanlupa.xyz {
+#     redir https://jagoanlupa.xyz{uri} permanent
+# }
+
+# 2. Engine & Fallback UI SIPESAT (Subdomain -> container gosrikandi_app port 8080)
+# Tetap dipertahankan agar Bookmarklet SRIKANDI (https://sipesat.jagoanlupa.xyz)
+# dan akses darurat Super Admin tetap berjalan normal.
+sipesat.jagoanlupa.xyz {
+    encode zstd gzip
+
+    reverse_proxy 127.0.0.1:8080 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

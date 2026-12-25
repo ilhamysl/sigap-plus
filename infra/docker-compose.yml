@@ -58,12 +58,13 @@ services:
       wa_gateway:
         condition: service_started
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
       PORT: "8080"
       TZ: ${TZ:-Asia/Makassar}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_USER: ${DB_USER:-postgres}
@@ -76,9 +77,64 @@ services:
     networks:
       - srikandi_net
 
+  sigap_plus:
+    build:
+      context: ../sigap_plus
+      dockerfile: Dockerfile
+    container_name: sigap_plus
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      go_srikandi:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${SIGAP_PORT:-8081}:8081"
+    environment:
+      APP_NAME: "SIGAP+"
+      APP_ENV: ${SIGAP_APP_ENV:-production}
+      APP_DEBUG: ${SIGAP_APP_DEBUG:-false}
+      APP_KEY: ${SIGAP_APP_KEY:?SIGAP_APP_KEY wajib diisi di infra/.env}
+      APP_URL: ${SIGAP_APP_URL:-https://jagoanlupa.xyz}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: en
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8081"
+      TZ: ${TZ:-Asia/Makassar}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DATABASE_URL: "postgres://${DB_USER:-postgres}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-srikandi_db}?sslmode=disable"
+      SESSION_DRIVER: database
+      SESSION_TABLE: sigap_sessions
+      SESSION_LIFETIME: "120"
+      CACHE_STORE: database
+      DB_CACHE_TABLE: sigap_cache
+      DB_CACHE_LOCK_TABLE: sigap_cache_locks
+      QUEUE_CONNECTION: database
+      DB_QUEUE_TABLE: sigap_jobs
+      DB_QUEUE_FAILED_TABLE: sigap_failed_jobs
+      INERTIA_SSR: "false"
+      SIPESAT_API_URL: http://gosrikandi_app:8080
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?INTERNAL_API_SECRET wajib diisi minimal 16 karakter}
+      SIPESAT_PUBLIC_URL: ${SIPESAT_PUBLIC_URL:-https://sipesat.jagoanlupa.xyz}
+      SIGAP_ADMIN_NAME: ${SIGAP_ADMIN_NAME:-Super Admin SIGAP+}
+      SIGAP_ADMIN_EMAIL: ${SIGAP_ADMIN_EMAIL:-admin@jagoanlupa.xyz}
+      SIGAP_ADMIN_PASSWORD: ${SIGAP_ADMIN_PASSWORD:?SIGAP_ADMIN_PASSWORD wajib diisi di infra/.env}
+    volumes:
+      - sigap_storage:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/up || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - srikandi_net
+
 volumes:
   pg_data:
   wa_data:
+  sigap_storage:
 
 networks:
   srikandi_net:
