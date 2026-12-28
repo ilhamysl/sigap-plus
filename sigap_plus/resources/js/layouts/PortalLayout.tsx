@@ -1,5 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { swalConfirm, swalError, swalSuccess } from '../lib/swal';
 import type { FlashProps, SharedProps } from '../types/sigap';
 
 interface Props {
@@ -26,21 +27,31 @@ export default function PortalLayout({ title, children }: Props) {
     const flash = (page.flash || {}) as FlashProps;
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [banner, setBanner] = useState<{ msg: string; ok: boolean } | null>(null);
+    const lastFlashKey = useRef<string>('');
 
     useEffect(() => {
+        const key = `${flash.toast || ''}|${flash.toastError || ''}`;
+        if (!key || key === '|' || key === lastFlashKey.current) return;
+        lastFlashKey.current = key;
+
         if (typeof flash.toastError === 'string' && flash.toastError) {
-            setBanner({ msg: flash.toastError, ok: false });
+            void swalError('Terjadi Kendala', flash.toastError);
         } else if (typeof flash.toast === 'string' && flash.toast) {
-            setBanner({ msg: flash.toast, ok: true });
+            void swalSuccess('Berhasil', flash.toast);
         }
     }, [flash.toast, flash.toastError]);
 
-    useEffect(() => {
-        if (!banner) return;
-        const t = setTimeout(() => setBanner(null), 5000);
-        return () => clearTimeout(t);
-    }, [banner]);
+    async function handleLogout() {
+        const ok = await swalConfirm({
+            title: 'Keluar dari SIGAP+?',
+            text: 'Sesi login Anda pada perangkat ini akan diakhiri.',
+            confirmText: 'Ya, Keluar',
+            cancelText: 'Batal',
+            danger: true,
+        });
+        if (!ok) return;
+        router.post('/logout');
+    }
 
     const isSuperAdmin = user?.role === 'super_admin';
     const isAdminOrAbove = user?.role === 'super_admin' || user?.role === 'admin';
@@ -168,14 +179,13 @@ export default function PortalLayout({ title, children }: Props) {
                                 {roleLabel(user?.role)}
                             </span>
                         </div>
-                        <Link
-                            href="/logout"
-                            method="post"
-                            as="button"
+                        <button
+                            type="button"
+                            onClick={handleLogout}
                             className="w-full py-1.5 px-3 rounded-lg text-xs font-semibold bg-white hover:bg-maroon-50 text-maroon-700 border border-bone-300 transition cursor-pointer"
                         >
                             Keluar (Logout)
-                        </Link>
+                        </button>
                     </div>
                 </aside>
 
@@ -205,18 +215,6 @@ export default function PortalLayout({ title, children }: Props) {
                     </main>
                 </div>
             </div>
-
-            {banner && (
-                <div
-                    className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-xs font-semibold border ${
-                        banner.ok
-                            ? 'bg-bone-50 text-slate-900 border-maroon-700'
-                            : 'bg-maroon-700 text-bone-50 border-maroon-900'
-                    }`}
-                >
-                    {banner.msg}
-                </div>
-            )}
         </>
     );
 }

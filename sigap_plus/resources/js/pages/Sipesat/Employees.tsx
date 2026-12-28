@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import PortalLayout from '../../layouts/PortalLayout';
+import { swalClose, swalConfirm, swalLoading } from '../../lib/swal';
 import type { SipesatEmployee } from '../../types/sigap';
 
 interface Props {
@@ -33,24 +34,46 @@ export default function Employees({ employees, sipesatError }: Props) {
         setData('is_active', true);
     }
 
-    function submit(e: FormEvent) {
+    async function submit(e: FormEvent) {
         e.preventDefault();
+        const ok = await swalConfirm({
+            title: editingId ? 'Simpan Perubahan Data Pegawai?' : 'Tambahkan Pegawai Baru?',
+            text: editingId
+                ? `Data pegawai "${data.name}" (${data.wa_number}) akan diperbarui pada engine SIPESAT.`
+                : `Pegawai "${data.name}" (${data.wa_number}) akan ditambahkan ke direktori pengiriman pesan privat.`,
+            confirmText: editingId ? 'Ya, Simpan' : 'Ya, Tambahkan',
+        });
+        if (!ok) return;
+
+        swalLoading(editingId ? 'Menyimpan perubahan...' : 'Menambahkan pegawai...');
         if (editingId) {
             put(`/sipesat/employees/${editingId}`, {
                 preserveScroll: true,
                 onSuccess: () => cancelEdit(),
+                onFinish: () => swalClose(),
             });
         } else {
             post('/sipesat/employees', {
                 preserveScroll: true,
                 onSuccess: () => cancelEdit(),
+                onFinish: () => swalClose(),
             });
         }
     }
 
-    function remove(emp: SipesatEmployee) {
-        if (!confirm(`Hapus pegawai "${emp.name}" dari direktori pesan privat?`)) return;
-        router.delete(`/sipesat/employees/${emp.id}`, { preserveScroll: true });
+    async function remove(emp: SipesatEmployee) {
+        const ok = await swalConfirm({
+            title: 'Hapus Pegawai dari Direktori?',
+            text: `Pegawai "${emp.name}" (${emp.wa_number}) tidak lagi menerima notifikasi surat privat otomatis.`,
+            confirmText: 'Ya, Hapus',
+            danger: true,
+        });
+        if (!ok) return;
+        swalLoading('Menghapus data pegawai...');
+        router.delete(`/sipesat/employees/${emp.id}`, {
+            preserveScroll: true,
+            onFinish: () => swalClose(),
+        });
     }
 
     return (
@@ -60,6 +83,14 @@ export default function Employees({ employees, sipesatError }: Props) {
                     Gagal memuat direktori dari engine SIPESAT: {sipesatError}
                 </div>
             )}
+
+            <div className="p-4 rounded-xl bg-bone-50 border border-bone-300 text-xs text-slate-700 leading-relaxed">
+                <b className="text-maroon-700">Cara Kerja Direktori Pegawai:</b> Saat surat masuk terdeteksi bersifat{' '}
+                <b>Rahasia/Privat</b> (sesuai keyword sensitif), engine SIPESAT mencocokkan <b>Nama</b> atau{' '}
+                <b>Alias/NIP</b> pegawai aktif pada perihal &amp; isi PDF, lalu mengirim surat langsung ke WA pegawai
+                bersangkutan. Pastikan opsi <i>"Kirim surat privat ke Karyawan (DB Karyawan)"</i> sudah diaktifkan di
+                menu Pengaturan SIPESAT.
+            </div>
 
             <section className="bg-bone-50 rounded-2xl border border-bone-300 p-5 sm:p-6 shadow-xs space-y-4">
                 <div>

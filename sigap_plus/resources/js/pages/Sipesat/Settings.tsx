@@ -1,7 +1,9 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
+import SetupWorkflowStepper from '../../components/SetupWorkflowStepper';
 import PortalLayout from '../../layouts/PortalLayout';
-import type { SipesatState, WAGroup } from '../../types/sigap';
+import { swalClose, swalConfirm, swalError, swalLoading, swalToast, swalWarning } from '../../lib/swal';
+import type { SharedProps, SipesatState, WAGroup } from '../../types/sigap';
 
 interface Props {
     sipesatState?: SipesatState | null;
@@ -17,7 +19,10 @@ for (let h = 0; h < 24; h++) {
 }
 
 export default function Settings({ sipesatState, groups: initialGroups, sipesatError }: Props) {
+    const { auth } = usePage<SharedProps>().props;
+    const isAdminOrAbove = auth.user?.role === 'super_admin' || auth.user?.role === 'admin';
     const s = sipesatState?.setting;
+    const waConnected = sipesatState?.wa?.session?.state === 'connected';
     const [groups, setGroups] = useState<WAGroup[]>(initialGroups || []);
     const [groupQuery, setGroupQuery] = useState('');
     const [showPicker, setShowPicker] = useState(!s?.group_jid);
@@ -40,22 +45,68 @@ export default function Settings({ sipesatState, groups: initialGroups, sipesatE
     });
 
     async function refreshGroups() {
+        if (!waConnected) {
+            void swalWarning(
+                'WhatsApp Gateway Belum Terhubung',
+                'Tautkan perangkat WhatsApp terlebih dahulu di halaman Koneksi WA & SRIKANDI agar daftar grup dapat dimuat.',
+            );
+            return;
+        }
         setLoadingGroups(true);
+        swalLoading('Memuat Daftar Grup WhatsApp...', 'Mengambil daftar grup terbaru dari WhatsApp Gateway...');
         try {
             const res = await fetch('/sipesat/wa/groups?refresh=1');
-            const j = (await res.json()) as { ok?: boolean; data?: WAGroup[] };
+            const j = (await res.json()) as { ok?: boolean; data?: WAGroup[]; error?: string };
+            swalClose();
             if (j.ok && Array.isArray(j.data)) {
                 setGroups(j.data);
                 setShowPicker(true);
+                void swalToast('success', `${j.data.length} Grup WA Dimuat`, 'Silakan pilih grup tujuan pada daftar.');
+            } else {
+                void swalError('Gagal Memuat Grup WA', j.error || 'Respons tidak valid dari WhatsApp Gateway.');
             }
+        } catch {
+            swalClose();
+            void swalError('Gagal Memuat Grup WA', 'Tidak dapat menghubungi server SIGAP+.');
         } finally {
             setLoadingGroups(false);
         }
     }
 
-    function submit(e: FormEvent) {
+    async function submit(e: FormEvent) {
         e.preventDefault();
-        post('/sipesat/settings', { preserveScroll: true });
+
+        // Validasi pintar: cek jika Polling Otomatis dinyalakan sebelum prasyarat siap
+        const warnings: string[] = [];
+        if (data.enabled) {
+            if (!s?.baseline_done) {
+                warnings.push('Tahap Baseline (Cek Sekarang) belum dijalankan — grup WA berisiko kebanjiran surat lama.');
+            }
+            if (!data.group_jid.trim()) {
+                warnings.push('Grup WA Tujuan (Jalur Umum) masih kosong.');
+            }
+        }
+
+        const ok = await swalConfirm({
+            title: warnings.length > 0 ? 'Prasyarat Polling Belum Lengkap' : 'Simpan Pengaturan SIPESAT?',
+            html:
+                warnings.length > 0
+                    ? `<div style="text-align:left;font-size:13px"><p style="margin-bottom:8px">Perhatian sebelum mengaktifkan <b>Polling Otomatis</b>:</p><ul style="list-style:disc;padding-left:18px;margin-bottom:8px">${warnings.map((w) => `<li>${w}</li>`).join('')}</ul><p>Apakah Anda tetap ingin menyimpan pengaturan ini?</p></div>`
+                    : undefined,
+            text:
+                warnings.length === 0
+                    ? 'Perubahan jadwal polling, routing grup/privat, dan filter sensitif akan langsung diterapkan ke engine SIPESAT.'
+                    : undefined,
+            confirmText: warnings.length > 0 ? 'Tetap Simpan' : 'Ya, Simpan Pengaturan',
+            danger: warnings.length > 0,
+        });
+        if (!ok) return;
+
+        swalLoading('Menyimpan Pengaturan...', 'Mengirim konfigurasi ke engine SIPESAT...');
+        post('/sipesat/settings', {
+            preserveScroll: true,
+            onFinish: () => swalClose(),
+        });
     }
 
     const selectedGroup = groups.find((g) => g.id === data.group_jid);
@@ -73,6 +124,8 @@ export default function Settings({ sipesatState, groups: initialGroups, sipesatE
                     Gagal memuat pengaturan dari engine SIPESAT: {sipesatError}
                 </div>
             )}
+
+            <SetupWorkflowStepper sipesatState={sipesatState} isAdminOrAbove={isAdminOrAbove} compact />
 
             <form onSubmit={submit} className="bg-bone-50 rounded-2xl border border-bone-300 shadow-xs overflow-hidden">
                 <div className="px-6 py-4 border-b border-bone-300 flex flex-wrap items-center justify-between gap-3">
@@ -122,7 +175,18 @@ export default function Settings({ sipesatState, groups: initialGroups, sipesatE
                     {/* Grup WA Searchable */}
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <label className="font-bold text-slate-700">Grup WA Tujuan (Jalur Umum)</label>
+                            <div className="flex items-center gap-2">
+                                <label className="font-bold text-slate-700">Grup WA Tujuan (Jalur Umum)</label>
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                        data.group_jid.trim()
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                                    }`}
+                                >
+                                    {data.group_jid.trim() ? 'Sudah Disetup ✓' : 'Belum Dipilih'}
+                                </span>
+                            </div>
                             <button
                                 type="button"
                                 onClick={refreshGroups}
