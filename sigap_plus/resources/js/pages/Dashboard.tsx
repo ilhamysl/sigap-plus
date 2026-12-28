@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import SetupWorkflowStepper from '../components/SetupWorkflowStepper';
 import PortalLayout from '../layouts/PortalLayout';
 import type { ProcessedLetter, SharedProps, SipesatState } from '../types/sigap';
 
@@ -19,9 +20,12 @@ interface Props {
 export default function Dashboard({ stats, recentLetters, sipesatState, sipesatError }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
+    const isAdminOrAbove = user?.role === 'super_admin' || user?.role === 'admin';
 
     const srkStatus = sipesatState?.setting?.srikandi_status || 'tidak diketahui';
     const waState = sipesatState?.wa?.session?.state || (sipesatState?.wa_error ? 'error' : 'offline');
+    const pollingEnabled = Boolean(sipesatState?.setting?.enabled);
+    const baselineDone = Boolean(sipesatState?.setting?.baseline_done);
 
     return (
         <PortalLayout title="Dashboard Ikhtisar">
@@ -49,6 +53,9 @@ export default function Dashboard({ stats, recentLetters, sipesatState, sipesatE
                 </div>
             )}
 
+            {/* Panduan Alur Pengerjaan 5 Tahap */}
+            <SetupWorkflowStepper sipesatState={sipesatState} isAdminOrAbove={isAdminOrAbove} />
+
             {/* 4 Kartu KPI */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-bone-50 p-5 rounded-2xl border border-bone-300 shadow-xs">
@@ -64,15 +71,42 @@ export default function Dashboard({ stats, recentLetters, sipesatState, sipesatE
                 </div>
 
                 <div className="bg-bone-50 p-5 rounded-2xl border border-bone-300 shadow-xs">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mesin SRIKANDI</div>
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mesin SRIKANDI</div>
+                        <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                srkStatus === 'aktif'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                        >
+                            {srkStatus === 'aktif' ? 'Siap' : 'Perlu Setup'}
+                        </span>
+                    </div>
                     <div className="text-lg font-extrabold text-slate-900 mt-1 uppercase">{srkStatus}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                        Baseline: <b>{baselineDone ? 'Sudah ✓' : 'Belum'}</b> · Polling: <b>{pollingEnabled ? 'Aktif' : 'Nonaktif'}</b>
+                    </div>
                     <Link href="/sipesat/connections" className="text-xs font-semibold text-maroon-700 hover:underline mt-1 inline-block">
                         Kelola koneksi &rarr;
                     </Link>
                 </div>
 
                 <div className="bg-bone-50 p-5 rounded-2xl border border-bone-300 shadow-xs">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">WhatsApp Gateway</div>
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">WhatsApp Gateway</div>
+                        <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                waState === 'connected'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : waState === 'error'
+                                      ? 'bg-maroon-50 text-maroon-700 border-maroon-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                        >
+                            {waState === 'connected' ? 'Terhubung' : 'Belum Tertaut'}
+                        </span>
+                    </div>
                     <div className="text-lg font-extrabold text-slate-900 mt-1 uppercase">{waState}</div>
                     <Link href="/sipesat/connections" className="text-xs font-semibold text-maroon-700 hover:underline mt-1 inline-block">
                         Scan QR / Pairing &rarr;

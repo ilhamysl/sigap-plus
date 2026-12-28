@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import PortalLayout from '../../layouts/PortalLayout';
+import { swalClose, swalConfirm, swalLoading } from '../../lib/swal';
 import type { AuthUser, SharedProps, UserRole } from '../../types/sigap';
 
 interface Props {
@@ -38,18 +39,46 @@ export default function UsersIndex({ users }: Props) {
         setData({ name: '', email: '', password: '', role: 'operator', is_active: true });
     }
 
-    function submit(e: FormEvent) {
+    async function submit(e: FormEvent) {
         e.preventDefault();
+        const ok = await swalConfirm({
+            title: editingId ? 'Simpan Perubahan Akun?' : 'Buat Akun Pengguna Baru?',
+            text: editingId
+                ? `Perubahan pada akun "${data.name}" (${data.email}) dengan role ${data.role} akan disimpan.`
+                : `Akun baru "${data.name}" (${data.email}) akan dibuat dengan role ${data.role}.`,
+            confirmText: editingId ? 'Ya, Simpan' : 'Ya, Buat Akun',
+        });
+        if (!ok) return;
+
+        swalLoading(editingId ? 'Menyimpan akun...' : 'Membuat akun baru...');
         if (editingId) {
-            put(`/users/${editingId}`, { preserveScroll: true, onSuccess: () => cancelEdit() });
+            put(`/users/${editingId}`, {
+                preserveScroll: true,
+                onSuccess: () => cancelEdit(),
+                onFinish: () => swalClose(),
+            });
         } else {
-            post('/users', { preserveScroll: true, onSuccess: () => cancelEdit() });
+            post('/users', {
+                preserveScroll: true,
+                onSuccess: () => cancelEdit(),
+                onFinish: () => swalClose(),
+            });
         }
     }
 
-    function remove(u: AuthUser) {
-        if (!confirm(`Hapus akun "${u.name}" (${u.email})?`)) return;
-        router.delete(`/users/${u.id}`, { preserveScroll: true });
+    async function remove(u: AuthUser) {
+        const ok = await swalConfirm({
+            title: 'Hapus Akun Pengguna?',
+            text: `Akun "${u.name}" (${u.email}) akan dihapus permanen dan tidak bisa lagi login ke SIGAP+.`,
+            confirmText: 'Ya, Hapus Akun',
+            danger: true,
+        });
+        if (!ok) return;
+        swalLoading('Menghapus akun...');
+        router.delete(`/users/${u.id}`, {
+            preserveScroll: true,
+            onFinish: () => swalClose(),
+        });
     }
 
     return (

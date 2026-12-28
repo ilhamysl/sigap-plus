@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -58,6 +59,10 @@
       border-color: #800020 !important;
       background-color: #FDF2F4 !important;
     }
+    .card-focus-ring {
+      box-shadow: 0 0 0 3px rgba(128, 0, 32, 0.35) !important;
+      transition: box-shadow 0.3s ease;
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
@@ -95,14 +100,38 @@
   <!-- Main Single-Page Workspace -->
   <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
 
+    <!-- 0. ALUR PENGERJAAN & STATUS SETUP (5 TAHAP) -->
+    <section id="workflow-panel" class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+      <div class="px-5 py-4 border-b border-bone-300 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Alur Pengerjaan &amp; Kesiapan SIPESAT</h2>
+            <span id="wf-badge" class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200">0/5 Tahap Selesai</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Ikuti 5 tahap berurutan agar distribusi surat masuk SRIKANDI ke WhatsApp berjalan aman.</p>
+        </div>
+        <button id="wf-next-btn" type="button" class="hidden px-3.5 py-1.5 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs font-bold rounded-lg transition"></button>
+      </div>
+      <div class="h-1.5 bg-bone-200 w-full">
+        <div id="wf-bar" class="h-full bg-maroon-700 transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <div class="px-5 pt-4">
+        <div id="wf-next-banner" class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950">Memuat status kesiapan sistem...</div>
+      </div>
+      <div id="wf-steps" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+    </section>
+
     <!-- 1. KONEKSI (WhatsApp & SRIKANDI) -->
     <div class="grid md:grid-cols-2 gap-6">
       <!-- Card WhatsApp -->
-      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+      <section id="card-wa" class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
         <div class="px-5 pt-5 pb-3 border-b border-bone-300 flex items-start justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">WhatsApp Gateway</h2>
-            <p class="text-xs text-slate-500">Tautkan 1 nomor WhatsApp khusus pengirim notifikasi</p>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-200">Langkah 1</span>
+              <h2 class="text-base font-bold text-slate-900">WhatsApp Gateway</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Tautkan 1 nomor WhatsApp khusus pengirim notifikasi</p>
           </div>
           <span id="wa-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-bone-200 text-slate-700 border border-bone-300 shrink-0">-</span>
         </div>
@@ -140,11 +169,14 @@
       </section>
 
       <!-- Card SRIKANDI -->
-      <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+      <section id="card-srikandi" class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
         <div class="px-5 pt-5 pb-3 border-b border-bone-300 flex items-start justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Koneksi SRIKANDI</h2>
-            <p class="text-xs text-slate-500">Sambungkan sesi akun SRIKANDI melalui Bookmarklet</p>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-200">Langkah 2 &amp; 4</span>
+              <h2 class="text-base font-bold text-slate-900">Koneksi SRIKANDI</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Sambungkan sesi akun SRIKANDI melalui Bookmarklet &amp; jalankan Baseline</p>
           </div>
           <span id="srk-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-bone-200 text-slate-700 border border-bone-300 shrink-0">-</span>
         </div>
@@ -185,11 +217,14 @@
     </div>
 
     <!-- 2. PENGATURAN -->
-    <section class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
+    <section id="card-settings" class="bg-bone-50 rounded-xl border border-bone-300 overflow-hidden shadow-sm">
       <div class="px-5 sm:px-6 pt-5 pb-4 border-b border-bone-300 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900">Pengaturan Routing, Filter &amp; Jadwal</h2>
-          <p class="text-xs text-slate-500">Atur tujuan pengiriman WhatsApp, filter surat rahasia, dan jadwal polling otomatis</p>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-maroon-50 text-maroon-700 border border-maroon-200">Langkah 3 &amp; 5</span>
+            <h2 class="text-base font-bold text-slate-900">Pengaturan Routing, Filter &amp; Jadwal</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Atur tujuan pengiriman WhatsApp, filter surat rahasia, dan jadwal polling otomatis</p>
         </div>
         <button onclick="saveSettings(this)" class="px-4 py-2 bg-maroon-700 hover:bg-maroon-800 text-bone-50 text-xs sm:text-sm font-semibold rounded-lg transition">
           Simpan Pengaturan
@@ -416,11 +451,191 @@ let snippetText = '';
 let allLetters = [];
 let allGroups = [];
 let allEmployees = [];
+let currentSetting = null;
+let currentWaState = 'off';
 let letterFilter = 'all';
 let previewMode = 'umum';
 let groupListOpen = false;
 let qrTimer = null;
 let toastTimer = null;
+
+// ===== SweetAlert2 Helpers (Maroon-Bone Theme + Fallback Aman) =====
+const SWAL_MAROON = '#800020';
+const SWAL_DANGER = '#991B1B';
+const SWAL_CANCEL = '#64748B';
+const SWAL_BONE = '#FAF9F5';
+
+async function swalConfirm({ title, text, html, confirmText = 'Ya, Proses', cancelText = 'Batal', danger = false, icon }) {
+  if (!window.Swal) return window.confirm(title + (text ? '\n\n' + text : ''));
+  const res = await Swal.fire({
+    title,
+    text,
+    html,
+    icon: icon || (danger ? 'warning' : 'question'),
+    background: SWAL_BONE,
+    color: '#0F172A',
+    showCancelButton: true,
+    confirmButtonText: confirmText,
+    cancelButtonText: cancelText,
+    confirmButtonColor: danger ? SWAL_DANGER : SWAL_MAROON,
+    cancelButtonColor: SWAL_CANCEL,
+    reverseButtons: true,
+    focusCancel: !!danger,
+  });
+  return res.isConfirmed;
+}
+
+function swalSuccess(title, text) {
+  if (!window.Swal) return toast(text || title, true);
+  return Swal.fire({ title, text, icon: 'success', background: SWAL_BONE, color: '#0F172A', confirmButtonText: 'OK', confirmButtonColor: SWAL_MAROON });
+}
+
+function swalError(title, text) {
+  if (!window.Swal) return toast(text || title, false);
+  return Swal.fire({ title, text, icon: 'error', background: SWAL_BONE, color: '#0F172A', confirmButtonText: 'Tutup', confirmButtonColor: SWAL_MAROON });
+}
+
+function swalWarning(title, text) {
+  if (!window.Swal) return toast(text || title, false);
+  return Swal.fire({ title, text, icon: 'warning', background: SWAL_BONE, color: '#0F172A', confirmButtonText: 'Mengerti', confirmButtonColor: SWAL_MAROON });
+}
+
+function swalInfo(title, text) {
+  if (!window.Swal) return toast(text || title, true);
+  return Swal.fire({ title, text, icon: 'info', background: SWAL_BONE, color: '#0F172A', confirmButtonText: 'OK', confirmButtonColor: SWAL_MAROON });
+}
+
+function swalToast(icon, title, text) {
+  if (!window.Swal) return toast(text ? title + ' — ' + text : title, icon !== 'error');
+  return Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon,
+    title,
+    text,
+    background: SWAL_BONE,
+    color: '#0F172A',
+    showConfirmButton: false,
+    timer: 3500,
+    timerProgressBar: true,
+  });
+}
+
+function swalLoading(title, text = 'Mohon tunggu sebentar...') {
+  if (!window.Swal) return;
+  Swal.fire({
+    title,
+    text,
+    background: SWAL_BONE,
+    color: '#0F172A',
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    didOpen: () => Swal.showLoading(),
+  });
+}
+
+function swalClose() {
+  if (window.Swal) Swal.close();
+}
+
+function jumpToSection(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('card-focus-ring');
+  setTimeout(() => el.classList.remove('card-focus-ring'), 1800);
+}
+
+function renderWorkflowPanel(s, waState) {
+  const waConnected = waState === 'connected';
+  const srkAktif = (s && s.srikandi_status) === 'aktif';
+  const groupSet = Boolean(s && s.group_jid && s.group_jid.trim() !== '');
+  const baselineDone = Boolean(s && s.baseline_done);
+  const pollingOn = Boolean(s && s.enabled);
+
+  const steps = [
+    {
+      num: 1, title: 'WhatsApp Gateway', done: waConnected, target: 'card-wa', cta: 'Tautkan WA',
+      statusText: waConnected ? 'Terhubung' : (waState === 'qr' ? 'Menunggu QR' : 'Belum Tertaut'),
+      nextInstruction: 'Tahap 1: Tautkan perangkat WhatsApp di panel WhatsApp Gateway (QR Code atau Kode Pairing).'
+    },
+    {
+      num: 2, title: 'Koneksi SRIKANDI', done: srkAktif, target: 'card-srikandi', cta: 'Sambung SRIKANDI',
+      statusText: srkAktif ? 'Aktif' : ((s && s.srikandi_status === 'perlu_sambung') ? 'Perlu Sambung' : 'Belum Disetup'),
+      nextInstruction: 'Tahap 2: Login ke srikandi.arsip.go.id, jalankan Bookmarklet/Snippet untuk menyalin kode SLTSK1, lalu Simpan & Uji Koneksi.'
+    },
+    {
+      num: 3, title: 'Grup WA & Routing', done: groupSet, target: 'card-settings', cta: 'Atur Grup WA',
+      statusText: groupSet ? 'Sudah Disetup' : 'Belum Dipilih',
+      nextInstruction: 'Tahap 3: Pilih Grup WA tujuan jalur umum serta atur opsi routing surat privat, lalu klik Simpan Pengaturan.'
+    },
+    {
+      num: 4, title: 'Baseline Anti-Banjir', done: baselineDone, target: 'card-srikandi', cta: 'Jalankan Baseline',
+      statusText: baselineDone ? 'Selesai' : 'Belum Dijalankan',
+      nextInstruction: 'Tahap 4: Klik "Cek Sekarang" pada kartu Koneksi SRIKANDI agar surat lama dicatat sebagai baseline tanpa mengirim pesan.'
+    },
+    {
+      num: 5, title: 'Polling Otomatis', done: pollingOn, target: 'card-settings', cta: 'Aktifkan Polling',
+      statusText: pollingOn ? `Aktif (${(s && s.poll_interval_min) || 5} mnt)` : 'Nonaktif',
+      nextInstruction: 'Tahap 5 (Terakhir): Centang "Aktifkan Polling Otomatis" di Pengaturan lalu klik Simpan Pengaturan.'
+    },
+  ];
+
+  const doneCount = steps.filter(x => x.done).length;
+  const pct = Math.round((doneCount / steps.length) * 100);
+  const nextStep = steps.find(x => !x.done);
+  const allDone = doneCount === steps.length;
+
+  const badge = document.getElementById('wf-badge');
+  badge.textContent = `${doneCount}/${steps.length} Tahap Selesai (${pct}%)`;
+  badge.className = 'px-2.5 py-0.5 text-[11px] font-bold rounded-full border ' +
+    (allDone ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200');
+
+  const bar = document.getElementById('wf-bar');
+  bar.style.width = pct + '%';
+  bar.className = 'h-full transition-all duration-300 ' + (allDone ? 'bg-emerald-600' : 'bg-maroon-700');
+
+  const nextBtn = document.getElementById('wf-next-btn');
+  const nextBanner = document.getElementById('wf-next-banner');
+  if (allDone) {
+    nextBtn.classList.add('hidden');
+    nextBanner.className = 'p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900';
+    nextBanner.textContent = '✓ Semua 5 tahap selesai! Sistem SIPESAT sudah aktif memantau dan mendistribusikan surat masuk SRIKANDI secara otomatis.';
+  } else if (nextStep) {
+    nextBtn.classList.remove('hidden');
+    nextBtn.textContent = `Lanjut Tahap ${nextStep.num}: ${nextStep.cta} →`;
+    nextBtn.onclick = () => jumpToSection(nextStep.target);
+    nextBanner.className = 'p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950';
+    nextBanner.innerHTML = `<b>Langkah Berikutnya:</b> ${esc(nextStep.nextInstruction)}`;
+  }
+
+  document.getElementById('wf-steps').innerHTML = steps.map(step => {
+    const isNext = nextStep && nextStep.num === step.num;
+    const cardCls = step.done
+      ? 'bg-white border-emerald-200'
+      : (isNext ? 'bg-white border-maroon-300 ring-1 ring-maroon-200' : 'bg-bone-100 border-bone-300');
+    const numCls = step.done
+      ? 'bg-emerald-600 text-white'
+      : (isNext ? 'bg-maroon-700 text-white' : 'bg-bone-300 text-slate-700');
+    const stCls = step.done
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : (isNext ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-bone-200 text-slate-600 border-bone-300');
+    return `<div class="rounded-lg border p-3 flex flex-col justify-between gap-2 ${cardCls}">
+      <div class="space-y-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${numCls}">${step.done ? '✓' : step.num}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${stCls}">${step.done ? 'Sudah ✓' : (isNext ? 'Aktif' : 'Menunggu')}</span>
+        </div>
+        <div class="text-xs font-bold text-slate-900">${esc(step.title)}</div>
+        <div class="text-[11px] text-slate-500">${esc(step.statusText)}</div>
+      </div>
+      <button type="button" onclick="jumpToSection('${step.target}')" class="text-left text-[11px] font-bold hover:underline ${step.done ? 'text-emerald-700' : 'text-maroon-700'}">
+        ${step.done ? 'Lihat / Kelola →' : step.cta + ' →'}
+      </button>
+    </div>`;
+  }).join('');
+}
 
 function initTimePickers() {
   const opts = [];
@@ -554,7 +769,7 @@ function selectGroup(jid, name) {
   groupListOpen = false;
   document.getElementById('group-picker-list').classList.add('hidden');
   syncSelectedGroupBox();
-  toast('Grup dipilih: ' + name);
+  swalToast('success', 'Grup WA Dipilih', name + ' — klik Simpan Pengaturan untuk menerapkan.');
 }
 
 function renderGroupPicker(show = false) {
@@ -619,12 +834,16 @@ async function loadState(manual = false) {
   try {
     const { data } = await api('/api/state');
     const s = data.setting;
+    currentSetting = s;
     snippetText = data.snippet || '';
     allLetters = data.letters || [];
     document.getElementById('bm-link').href = data.bookmarklet || '#';
 
     const srkState = s.srikandi_status || 'mati';
-    document.getElementById('srk-badge').textContent = srkState + (s.baseline_done ? ' · baseline ✓' : '');
+    const srkBadge = document.getElementById('srk-badge');
+    srkBadge.textContent = (srkState === 'aktif' ? 'Sudah Disetup ✓' : srkState) + (s.baseline_done ? ' · Baseline ✓' : '');
+    srkBadge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full border shrink-0 ' +
+      (srkState === 'aktif' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200');
     document.getElementById('hdr-srk-txt').textContent = srkState;
     document.getElementById('hdr-srk-dot').className = 'w-2 h-2 rounded-full ' + (srkState === 'aktif' ? 'bg-emerald-400' : (srkState === 'perlu_sambung' ? 'bg-amber-400' : 'bg-slate-300'));
     document.getElementById('srk-meta').textContent =
@@ -649,16 +868,22 @@ async function loadState(manual = false) {
     const waBadge = document.getElementById('wa-badge');
     const qrBox = document.getElementById('qr-box');
     clearTimeout(qrTimer);
+    currentWaState = 'off';
 
     if (data.wa_error) {
+      currentWaState = 'error';
       waBadge.textContent = 'error';
+      waBadge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full border shrink-0 bg-maroon-50 text-maroon-700 border-maroon-200';
       document.getElementById('hdr-wa-txt').textContent = 'error';
       document.getElementById('hdr-wa-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
       document.getElementById('wa-info').textContent = data.wa_error;
       qrBox.classList.add('hidden');
     } else if (data.wa && data.wa.session) {
       const ses = data.wa.session;
-      waBadge.textContent = ses.state;
+      currentWaState = ses.state || 'off';
+      waBadge.textContent = ses.state === 'connected' ? 'Sudah Disetup ✓' : ses.state;
+      waBadge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full border shrink-0 ' +
+        (ses.state === 'connected' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200');
       document.getElementById('hdr-wa-txt').textContent = ses.state;
       document.getElementById('hdr-wa-dot').className = 'w-2 h-2 rounded-full ' + (ses.state === 'connected' ? 'bg-emerald-400' : (ses.state === 'qr' || ses.state === 'starting' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'));
       document.getElementById('wa-info').textContent = ses.phone
@@ -678,6 +903,7 @@ async function loadState(manual = false) {
       }
     }
 
+    renderWorkflowPanel(s, currentWaState);
     syncSelectedGroupBox();
     renderLetters();
     document.getElementById('logs-list').innerHTML = (data.logs || []).map(x => {
@@ -686,39 +912,94 @@ async function loadState(manual = false) {
       return `<div class="p-2 rounded-lg border ${cls}"><span class="text-slate-400">${new Date(x.waktu).toLocaleTimeString('id-ID')}</span> <b>[${esc(x.sumber)}]</b> ${esc(x.ringkasan)}</div>`;
     }).join('') || '<p class="text-slate-400 text-center py-6">Belum ada log aktivitas.</p>';
 
-    if (manual) toast('Status berhasil diperbarui.');
-  } catch (e) { toast(e.message, false); }
+    if (manual) {
+      swalToast('success', 'Status Diperbarui', `WA: ${currentWaState} · SRIKANDI: ${srkState} · Polling: ${s.enabled ? 'Aktif' : 'Nonaktif'}`);
+    }
+  } catch (e) {
+    if (manual) swalError('Gagal Memuat Status', e.message);
+    else toast(e.message, false);
+  }
 }
 
-function waConnect(btn) {
+async function waConnect(btn) {
+  const ok = await swalConfirm({
+    title: 'Mulai Tautkan WhatsApp via QR?',
+    text: 'QR Code akan muncul dan otomatis diperbarui tiap 3 detik. Siapkan menu Perangkat Tertaut di aplikasi WhatsApp HP Anda.',
+    confirmText: 'Ya, Tampilkan QR',
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
-    try { await api('/api/wa/connect', { method: 'POST' }); toast('Menyiapkan QR WhatsApp...'); setTimeout(() => loadState(false), 1200); }
-    catch (e) { toast(e.message, false); }
+    swalLoading('Menyiapkan QR WhatsApp...', 'Menghubungi WhatsApp Gateway...');
+    try {
+      await api('/api/wa/connect', { method: 'POST' });
+      swalClose();
+      swalToast('info', 'Menyiapkan QR WhatsApp', 'Tunggu QR muncul pada panel WhatsApp Gateway.');
+      setTimeout(() => loadState(false), 1200);
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Memulai QR WhatsApp', e.message);
+    }
   });
 }
 
-function waLogout(btn) {
+async function waLogout(btn) {
+  const ok = await swalConfirm({
+    title: 'Putuskan Sesi WhatsApp Gateway?',
+    text: 'Pengiriman notifikasi surat ke WhatsApp akan berhenti sampai perangkat ditautkan ulang.',
+    confirmText: 'Ya, Putuskan Sesi',
+    danger: true,
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
-    try { await api('/api/wa/logout', { method: 'POST' }); allGroups = []; groupListOpen = false; syncSelectedGroupBox(); toast('Sesi WhatsApp diputuskan.'); loadState(false); }
-    catch (e) { toast(e.message, false); }
+    swalLoading('Memutuskan sesi WhatsApp...');
+    try {
+      await api('/api/wa/logout', { method: 'POST' });
+      allGroups = [];
+      groupListOpen = false;
+      syncSelectedGroupBox();
+      swalClose();
+      await swalSuccess('Sesi WhatsApp Diputuskan', 'Silakan tautkan ulang perangkat jika ingin melanjutkan pengiriman.');
+      loadState(false);
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Memutuskan Sesi WA', e.message);
+    }
   });
 }
 
-function waPair(btn) {
-  const phone = document.getElementById('pair-phone').value;
+async function waPair(btn) {
+  const phone = (document.getElementById('pair-phone').value || '').trim();
+  if (phone.replace(/\D/g, '').length < 10) {
+    return swalWarning('Nomor WhatsApp Belum Valid', 'Masukkan nomor WhatsApp lengkap (contoh: 6281234567890).');
+  }
+  const ok = await swalConfirm({
+    title: 'Minta Kode Pairing 8 Digit?',
+    text: `Kode pairing akan dibuat untuk nomor ${phone}.`,
+    confirmText: 'Minta Kode',
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
+    swalLoading('Meminta Kode Pairing...', 'Menghubungi WhatsApp Gateway...');
     try {
       const r = await api('/api/wa/pair', { method: 'POST', body: JSON.stringify({ phone }) });
       const el = document.getElementById('pair-code');
       el.textContent = 'Kode Pairing: ' + r.code;
       el.classList.remove('hidden');
-      toast('Kode pairing siap dimasukkan di WhatsApp ponsel.');
-    } catch (e) { toast(e.message, false); }
+      swalClose();
+      swalSuccess('Kode Pairing: ' + r.code, 'Masukkan kode tersebut di WhatsApp HP → Perangkat Tertaut → Tautkan dengan nomor telepon.');
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Meminta Kode Pairing', e.message);
+    }
   });
 }
 
-function loadGroups(refresh, btn, silent = false) {
+async function loadGroups(refresh, btn, silent = false) {
+  if (!silent && currentWaState !== 'connected') {
+    return swalWarning('WhatsApp Belum Terhubung', 'Tautkan perangkat WhatsApp terlebih dahulu pada Langkah 1 agar daftar grup bisa dimuat.');
+  }
   return withBusy(btn, async () => {
+    if (!silent) swalLoading('Memuat Daftar Grup WA...');
     try {
       const r = await api('/api/wa/groups' + (refresh ? '?refresh=1' : ''));
       allGroups = r.data || [];
@@ -728,50 +1009,124 @@ function loadGroups(refresh, btn, silent = false) {
         syncSelectedGroupBox();
         renderGroupPicker(true);
       }
-      if (!silent) toast(`Berhasil memuat ${allGroups.length} grup WhatsApp.`);
-    } catch (e) { if (!silent) toast(e.message, false); }
+      if (!silent) {
+        swalClose();
+        swalToast('success', `${allGroups.length} Grup WA Dimuat`, 'Silakan pilih grup tujuan dari daftar.');
+      }
+    } catch (e) {
+      if (!silent) {
+        swalClose();
+        swalError('Gagal Memuat Grup WA', e.message);
+      }
+    }
   });
 }
 
-function connectSrikandi(btn) {
-  const kode = document.getElementById('kode-sambung').value;
+async function connectSrikandi(btn) {
+  const kode = (document.getElementById('kode-sambung').value || '').trim();
+  if (!kode.startsWith('SLTSK1.')) {
+    return swalWarning('Format Kode Sambung Tidak Sesuai', 'Kode sambung harus diawali dengan "SLTSK1.". Salin ulang dari Bookmarklet atau Console Snippet di srikandi.arsip.go.id.');
+  }
+  const ok = await swalConfirm({
+    title: 'Simpan & Uji Koneksi SRIKANDI?',
+    text: 'Token akan dienkripsi (AES-256-GCM) dan langsung diuji ke server api.arsip.go.id.',
+    confirmText: 'Ya, Simpan & Uji',
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
+    swalLoading('Menguji Koneksi SRIKANDI...', 'Memvalidasi sesi ke api.arsip.go.id...');
     try {
       const r = await api('/api/srikandi/connect', { method: 'POST', body: JSON.stringify({ kode }) });
-      toast(`SRIKANDI tersambung (${r.count} naskah terbaca).`);
       document.getElementById('kode-sambung').value = '';
+      swalClose();
+      await swalSuccess('SRIKANDI Berhasil Tersambung', `${r.count} naskah masuk terbaca. Lanjutkan ke tahap berikutnya pada panduan di atas.`);
       loadState(false);
-    } catch (e) { toast(e.message, false); }
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Menyambung SRIKANDI', e.message);
+    }
   });
 }
 
-function disconnectSrikandi(btn) {
-  if (!confirm('Putuskan koneksi SRIKANDI? Polling otomatis akan dimatikan sampai Anda menyambungkan ulang lewat Bookmarklet.')) return;
+async function disconnectSrikandi(btn) {
+  const ok = await swalConfirm({
+    title: 'Putuskan Koneksi SRIKANDI?',
+    text: 'Token sesi SRIKANDI akan dihapus dan Polling Otomatis akan dimatikan sampai Anda menyambungkan ulang lewat Bookmarklet.',
+    confirmText: 'Ya, Putuskan',
+    danger: true,
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
+    swalLoading('Memutuskan koneksi SRIKANDI...');
     try {
       await api('/api/srikandi/disconnect', { method: 'POST' });
-      toast('Koneksi SRIKANDI berhasil diputuskan.');
+      swalClose();
+      await swalSuccess('Koneksi SRIKANDI Diputuskan', 'Polling otomatis telah dimatikan.');
       loadState(false);
-    } catch (e) { toast(e.message, false); }
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Memutuskan Koneksi', e.message);
+    }
   });
 }
 
-function checkNow(btn) {
+async function checkNow(btn) {
+  const isBaseline = !(currentSetting && currentSetting.baseline_done);
+  const ok = await swalConfirm({
+    title: isBaseline ? 'Jalankan Baseline Surat Lama?' : 'Cek Surat Masuk SRIKANDI Sekarang?',
+    text: isBaseline
+      ? 'Tahap Baseline akan mencatat seluruh surat lama di SRIKANDI ke database TANPA mengirim pesan ke WhatsApp agar grup tidak kebanjiran.'
+      : 'Sistem akan memeriksa naskah masuk baru di SRIKANDI dan meneruskannya ke WhatsApp sesuai aturan routing.',
+    confirmText: isBaseline ? 'Ya, Jalankan Baseline' : 'Ya, Cek Sekarang',
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
-    try { const r = await api('/api/srikandi/check', { method: 'POST' }); toast(r.message || 'Pemeriksaan selesai.'); loadState(false); }
-    catch (e) { toast(e.message, false); }
+    swalLoading(isBaseline ? 'Menjalankan Baseline...' : 'Memeriksa Surat Masuk...', 'Menghubungi server SRIKANDI...');
+    try {
+      const r = await api('/api/srikandi/check', { method: 'POST' });
+      swalClose();
+      await swalSuccess(isBaseline ? 'Baseline Selesai' : 'Pemeriksaan Selesai', r.message || 'Pemeriksaan surat masuk selesai.');
+      loadState(false);
+    } catch (e) {
+      swalClose();
+      swalError('Pemeriksaan Gagal', e.message);
+    }
   });
 }
 
-function saveSettings(btn) {
+async function saveSettings(btn) {
+  const enabled = document.getElementById('f-enabled').checked;
+  const groupJid = (document.getElementById('f-group').value || '').trim();
+  const warnings = [];
+  if (enabled) {
+    if (!(currentSetting && currentSetting.baseline_done)) {
+      warnings.push('Tahap Baseline (Cek Sekarang) belum dijalankan — grup WA berisiko kebanjiran surat lama.');
+    }
+    if (!groupJid) {
+      warnings.push('Grup WA Tujuan (Jalur Umum) masih kosong.');
+    }
+  }
+
+  const ok = await swalConfirm({
+    title: warnings.length ? 'Prasyarat Polling Belum Lengkap' : 'Simpan Pengaturan SIPESAT?',
+    html: warnings.length
+      ? `<div style="text-align:left;font-size:13px"><p style="margin-bottom:8px">Perhatian sebelum mengaktifkan <b>Polling Otomatis</b>:</p><ul style="list-style:disc;padding-left:18px;margin-bottom:8px">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p>Tetap simpan pengaturan ini?</p></div>`
+      : undefined,
+    text: warnings.length ? undefined : 'Perubahan jadwal polling, routing grup/privat, dan filter sensitif akan langsung diterapkan.',
+    confirmText: warnings.length ? 'Tetap Simpan' : 'Ya, Simpan Pengaturan',
+    danger: warnings.length > 0,
+  });
+  if (!ok) return;
+
   return withBusy(btn, async () => {
+    swalLoading('Menyimpan Pengaturan...');
     try {
       await api('/api/settings', {
         method: 'POST',
         body: JSON.stringify({
-          enabled: document.getElementById('f-enabled').checked,
+          enabled,
           send_pdf_attachment: document.getElementById('f-pdf').checked,
-          group_jid: document.getElementById('f-group').value,
+          group_jid: groupJid,
           personal_phone: document.getElementById('f-personal').value,
           private_send_to_personal_enabled: document.getElementById('f-priv-personal').checked,
           private_send_to_employee_enabled: document.getElementById('f-priv-employee').checked,
@@ -786,14 +1141,21 @@ function saveSettings(btn) {
       });
       groupListOpen = false;
       syncSelectedGroupBox();
-      toast('Pengaturan berhasil disimpan.');
+      swalClose();
+      await swalSuccess('Pengaturan Tersimpan', 'Konfigurasi routing, filter, dan jadwal polling berhasil diperbarui.');
       loadState(false);
-    } catch (e) { toast(e.message, false); }
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Menyimpan Pengaturan', e.message);
+    }
   });
 }
 
 function copySnippet() {
-  navigator.clipboard.writeText(snippetText).then(() => toast('Snippet Console tersalin ke clipboard.'));
+  if (!snippetText) return swalWarning('Snippet Tidak Tersedia', 'Snippet belum dimuat dari server.');
+  navigator.clipboard.writeText(snippetText).then(() =>
+    swalToast('success', 'Snippet Console Tersalin', 'Buka F12 → Console di tab srikandi.arsip.go.id lalu tempel & Enter.')
+  );
 }
 
 async function loadEmployees() {
@@ -863,32 +1225,57 @@ async function submitEmployee(ev) {
     wa_number: document.getElementById('emp-wa').value,
     is_active: document.getElementById('emp-active').checked,
   };
+  const ok = await swalConfirm({
+    title: id ? 'Simpan Perubahan Data Karyawan?' : 'Tambahkan Karyawan Baru?',
+    text: id
+      ? `Data karyawan "${payload.name}" (${payload.wa_number}) akan diperbarui.`
+      : `Karyawan "${payload.name}" (${payload.wa_number}) akan ditambahkan ke direktori pesan privat.`,
+    confirmText: id ? 'Ya, Simpan' : 'Ya, Tambahkan',
+  });
+  if (!ok) return;
   return withBusy(btn, async () => {
+    swalLoading(id ? 'Menyimpan perubahan...' : 'Menambahkan karyawan...');
     try {
       if (id) {
         await api('/api/employees/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
-        toast('Data karyawan diperbarui.');
+        swalClose();
+        await swalSuccess('Berhasil', 'Data karyawan berhasil diperbarui.');
       } else {
         await api('/api/employees', { method: 'POST', body: JSON.stringify(payload) });
-        toast('Karyawan berhasil ditambahkan.');
+        swalClose();
+        await swalSuccess('Berhasil', 'Karyawan berhasil ditambahkan ke direktori pesan privat.');
       }
       resetEmployeeForm();
       await loadEmployees();
       loadState(false);
-    } catch (e) { toast(e.message, false); }
+    } catch (e) {
+      swalClose();
+      swalError('Gagal Menyimpan Karyawan', e.message);
+    }
   });
 }
 
 async function deleteEmployee(id) {
   const emp = allEmployees.find(x => x.id === id);
-  if (!confirm(`Hapus data karyawan "${emp ? emp.name : id}"?`)) return;
+  const ok = await swalConfirm({
+    title: 'Hapus Data Karyawan?',
+    text: `Karyawan "${emp ? emp.name : id}" tidak lagi menerima notifikasi surat privat otomatis.`,
+    confirmText: 'Ya, Hapus',
+    danger: true,
+  });
+  if (!ok) return;
+  swalLoading('Menghapus data karyawan...');
   try {
     await api('/api/employees/' + encodeURIComponent(id), { method: 'DELETE' });
-    toast('Data karyawan dihapus.');
+    swalClose();
+    await swalSuccess('Berhasil Dihapus', 'Data karyawan telah dihapus dari direktori.');
     if (document.getElementById('emp-id').value === String(id)) resetEmployeeForm();
     await loadEmployees();
     loadState(false);
-  } catch (e) { toast(e.message, false); }
+  } catch (e) {
+    swalClose();
+    swalError('Gagal Menghapus Karyawan', e.message);
+  }
 }
 
 initTimePickers();
